@@ -1,0 +1,97 @@
+rules_version = '2';
+
+// =============================================================================
+// Project StarForge — Cloud Firestore Security Rules (Server-Only / Zero-PII)
+// =============================================================================
+//
+// Security Posture: COPPA / DPDP Zero-PII, Deny-All Client Access
+// -----------------------------------------------------------------------------
+// Project StarForge is a space-themed children's mini-LMS designed around a
+// zero-PII privacy posture aligned with COPPA (US) and DPDP (India) principles:
+//   - Children do NOT create accounts, sign in with Firebase Auth, or submit
+//     personally identifiable information (no email, real name, phone number,
+//     password, street address, or precise geolocation).
+//   - All browser-to-cloud traffic flows through the FastAPI backend hosted on
+//     Cloud Run (same-origin `/api/**` rewrite in Firebase Hosting).
+//   - ALL Firestore reads, queries, and writes are executed exclusively by the
+//     server-side Python FastAPI backend (`api/store.py`) using Cloud Run
+//     service-account / Admin IAM credentials (`google-cloud-firestore`), which
+//     authenticate via Google Cloud IAM and bypass Security Rules by design.
+//   - Consequently, direct browser/client SDK access to Firestore MUST be
+//     completely denied on every collection, subcollection, and unmatched path.
+//   - No public reads (`allow read: if true`) and no client writes exist.
+//   - Because client SDK access is completely disabled, server-side FastAPI
+//     route handlers are solely responsible for input validation, schema
+//     integrity, quiz grading, XP/badge calculation, and replay protection.
+//
+// =============================================================================
+// Assumed Data Model (Server-Owned — Written Only via Admin / IAM Credentials)
+// =============================================================================
+//
+// Collection: explorers/{explorerId}
+// Document ID: Anonymous, non-PII explorer identifier (e.g., client-generated UUID)
+// Fields (see api/store.py & api/schemas.py):
+//   - explorer_id: string (required, 3..120 chars, anonymous ID; immutable)
+//   - callsign: string (required, 2..32 chars, generated non-identifying handle, e.g. "Comet-47")
+//   - age_band: string (required, enum: "6-8" | "9-12" | "13+")
+//   - total_xp: int (required, >= 0, server-computed)
+//   - missions_completed: int (required, >= 0, server-computed)
+//   - badges: list<string> (required, sorted unique unlocked planet badge IDs, server-computed)
+//   - updated_at: string (required, ISO 8601 UTC timestamp, server-set)
+//
+// Collection: missions/{missionId}
+// Document ID: Server-generated UUID string (`str(uuid.uuid4())`)
+// Fields (see api/store.py & api/schemas.py):
+//   - mission_id: string (required, UUID; immutable)
+//   - explorer_id: string (required, 3..120 chars, anonymous explorer reference; immutable)
+//   - hero_id: string (required, superhero mentor identifier, e.g. "forge-x")
+//   - topic: string (required, 2..80 chars, learning topic)
+//   - age_band: string (required, enum: "6-8" | "9-12" | "13+")
+//   - nasa_image_url: string (required, HTTPS NASA image URL from MCP pre-fetch)
+//   - source_fact_summary: string (required, verified summary from MCP pre-fetch)
+//   - payload: map (required, MissionVideoPayload with mission_title, hero_intro,
+//       source_fact_summary, nasa_image_url, and 4..6 VideoScene maps)
+//   - score: int (required, 0..100, server-computed)
+//   - correct_answers: int (required, >= 0, server-computed)
+//   - total_questions: int (required, >= 0, server-computed)
+//   - xp_awarded: int (required, >= 0, server-computed)
+//   - completed: bool (required, server-managed; prevents duplicate XP farming)
+//   - ai_source: string (required, e.g. "gemini")
+//   - created_at: string (required, ISO 8601 UTC timestamp; immutable)
+//
+// Server-Side Queries (Admin SDK; bypasses Security Rules):
+//   - explorers/{explorerId}: point get & merge upsert
+//   - missions/{missionId}: point get & set
+//   - missions: where("explorer_id", "==", explorer_id) (sorted & capped to 20 server-side)
+//
+// =============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Explorer profiles (anonymous callsign, age band, XP, badges).
+    // Server-owned only: deny all direct client SDK access (including subcollections).
+    match /explorers/{explorerId} {
+      allow read, write: if false;
+
+      match /{subcollection=**} {
+        allow read, write: if false;
+      }
+    }
+
+    // Generated space missions and quiz results.
+    // Server-owned only: deny all direct client SDK access (including subcollections).
+    match /missions/{missionId} {
+      allow read, write: if false;
+
+      match /{subcollection=**} {
+        allow read, write: if false;
+      }
+    }
+
+    // Default deny-all catch-all for every other collection and document path.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

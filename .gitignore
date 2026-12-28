@@ -1,0 +1,11 @@
+node_modules/
+web/dist/
+api/.venv/
+api/__pycache__/
+api/data/
+api/static/
+*.pyc
+.env
+.env.*
+.firebase/
+*.tsbuildinfo

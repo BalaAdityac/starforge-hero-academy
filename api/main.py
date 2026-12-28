@@ -1,0 +1,253 @@
+from __future__ import annotations
+
+import logging
+import os
+import pathlib
+import uuid
+from datetime import datetime, timezone
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from heroes import compute_badges, get_hero, list_public_heroes
+from lesson_generator import answer_hero_question, generate_mission_payload
+from mcp_tools import award_mission_xp, calculate_mission_score, prefetch_mission_context
+from schemas import (
+    AskHeroRequest,
+    AskHeroResponse,
+    ExplorerProgressResponse,
+    GenerateMissionRequest,
+    HeroDefinition,
+    MissionRecord,
+    MissionSummary,
+    SubmitMissionRequest,
+    SubmitMissionResponse,
+)
+from store import store
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+app = FastAPI(
+    title="Project StarForge API",
+    version="0.1.0",
+    description="Zero-PII Space-Themed Children's Hero Mini-LMS Backend",
+)
+
+# Dev CORS only; production uses same-origin Firebase Hosting /api/** rewrite or unified Cloud Run container.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:8080",
+        "http://127.0.0.1:8080",
+    ],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/api/health")
+def health_check() -> dict[str, str | bool]:
+    return {
+        "status": "ok",
+        "storage": store.backend_name,
+        "gemini_configured": bool(
+            os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+        ),
+    }
+
+
+@app.get("/api/heroes", response_model=list[HeroDefinition])
+def get_heroes() -> list[HeroDefinition]:
+    """Return the static superhero mentor roster (cached client-side by Workbox)."""
+    return list_public_heroes()
+
+
+@app.post("/api/missions/generate", response_model=MissionRecord)
+async def create_mission(req: GenerateMissionRequest) -> MissionRecord:
+    """2-step MCP pre-fetch -> Gemini structured output -> store 1 doc -> return mission JSON."""
+    hero = get_hero(req.hero_id)
+    context = await prefetch_mission_context(req.topic)
+    payload, ai_source = await generate_mission_payload(
+        topic=req.topic,
+        hero_id=hero["id"],
+        age_band=req.age_band,
+        nasa_image_url=context["nasa_image_url"],
+        source_fact_summary=context["source_fact_summary"],
+    )
+
+    quiz_scenes = [s for s in payload.scenes if s.checkpoint_question and s.correct_option in {"A", "B"}]
+    mission_id = str(uuid.uuid4())
+    record = MissionRecord(
+        mission_id=mission_id,
+        explorer_id=req.explorer_id,
+        hero_id=hero["id"],
+        topic=req.topic.strip(),
+        age_band=req.age_band,
+        nasa_image_url=payload.nasa_image_url,
+        source_fact_summary=payload.source_fact_summary,
+        payload=payload,
+        score=0,
+        correct_answers=0,
+        total_questions=len(quiz_scenes),
+        xp_awarded=0,
+        completed=False,
+        ai_source=ai_source,
+        created_at=datetime.now(timezone.utc).isoformat(),
+    )
+    store.save_mission(record.model_dump())
+
+    # Ensure explorer exists without counting a mission completed yet.
+    store.upsert_explorer(
+        explorer_id=req.explorer_id,
+        callsign=req.callsign.strip() or "Comet-47",
+        age_band=req.age_band,
+        xp_delta=0,
+        completed_delta=0,
+        badge_ids=[],
+    )
+    return record
+
+
+@app.post("/api/missions/{mission_id}/ask", response_model=AskHeroResponse)
+async def ask_hero(mission_id: str, req: AskHeroRequest) -> AskHeroResponse:
+    """Answer a child's follow-up question in character with strict safety rules."""
+    mission = store.get_mission(mission_id)
+    if mission is None:
+        raise HTTPException(status_code=404, detail="Mission not found")
+    hero = get_hero(mission.get("hero_id", "iron-man"))
+    answer, emotion, safe_redirect, ai_source = await answer_hero_question(
+        question=req.question,
+        hero_id=hero["id"],
+        topic=mission.get("topic", "space science"),
+        scene_context=req.scene_context,
+        age_band=req.age_band,
+    )
+    return AskHeroResponse(
+        hero_id=hero["id"],
+        hero_name=hero["name"],
+        hero_emotion=emotion,
+        answer=answer,
+        safe_redirect=safe_redirect,
+        ai_source=ai_source,
+    )
+
+
+@app.post("/api/missions/{mission_id}/submit", response_model=SubmitMissionResponse)
+def submit_mission(mission_id: str, req: SubmitMissionRequest) -> SubmitMissionResponse:
+    """Validate checkpoint answers server-side and atomically update explorer XP & badges."""
+    mission = store.get_mission(mission_id)
+    if mission is None:
+        raise HTTPException(status_code=404, detail="Mission not found")
+    if mission.get("explorer_id") and mission.get("explorer_id") != req.explorer_id:
+        raise HTTPException(status_code=403, detail="Mission belongs to a different explorer")
+
+    scenes = mission.get("payload", {}).get("scenes", [])
+    quiz_scenes = [
+        s for s in scenes if s.get("checkpoint_question") and s.get("correct_option") in {"A", "B"}
+    ]
+    total_q = len(quiz_scenes)
+    correct = 0
+    for s in quiz_scenes:
+        sid = str(s.get("scene_id"))
+        if req.answers.get(sid, "").upper() == str(s.get("correct_option")).upper():
+            correct += 1
+
+    score = calculate_mission_score(correct, total_q)
+    already_completed = bool(mission.get("completed", False))
+    xp_awarded = award_mission_xp(base_xp=50, correct_answers=correct)
+
+    before_explorer = store.get_explorer(req.explorer_id)
+    before_xp = int(before_explorer.get("total_xp", 0))
+    before_unlocked = {b.id for b in compute_badges(before_xp) if b.unlocked}
+
+    # Award full XP only on first completion to prevent duplicate farming on replays.
+    xp_delta = 0 if already_completed else xp_awarded
+    completed_delta = 0 if already_completed else 1
+
+    mission["score"] = max(int(mission.get("score", 0)), score)
+    mission["correct_answers"] = max(int(mission.get("correct_answers", 0)), correct)
+    mission["total_questions"] = total_q
+    mission["xp_awarded"] = max(int(mission.get("xp_awarded", 0)), xp_awarded)
+    mission["completed"] = True
+    store.save_mission(mission)
+
+    prospective_badges = compute_badges(before_xp + xp_delta)
+    badge_ids = [b.id for b in prospective_badges if b.unlocked]
+
+    updated = store.upsert_explorer(
+        explorer_id=req.explorer_id,
+        callsign=req.callsign.strip() or "Comet-47",
+        age_band=req.age_band,
+        xp_delta=xp_delta,
+        completed_delta=completed_delta,
+        badge_ids=badge_ids,
+    )
+    after_badges = compute_badges(int(updated.get("total_xp", 0)))
+    newly_unlocked = [b for b in after_badges if b.unlocked and b.id not in before_unlocked]
+
+    return SubmitMissionResponse(
+        mission_id=mission_id,
+        correct_answers=correct,
+        total_questions=total_q,
+        score=score,
+        xp_awarded=xp_delta,
+        total_xp=int(updated.get("total_xp", 0)),
+        missions_completed=int(updated.get("missions_completed", 0)),
+        newly_unlocked_badges=newly_unlocked,
+        badges=after_badges,
+    )
+
+
+@app.get("/api/explorers/{explorer_id}/progress", response_model=ExplorerProgressResponse)
+def get_explorer_progress(explorer_id: str) -> ExplorerProgressResponse:
+    """Return explorer XP, planet badges, and last 20 mission summaries for the Star Map."""
+    explorer = store.get_explorer(explorer_id)
+    total_xp = int(explorer.get("total_xp", 0))
+    badges = compute_badges(total_xp)
+    recent_raw = store.list_recent_missions(explorer_id, limit=20)
+    recent_summaries = [
+        MissionSummary(
+            mission_id=m["mission_id"],
+            hero_id=m.get("hero_id", "iron-man"),
+            topic=m.get("topic", ""),
+            mission_title=m.get("payload", {}).get("mission_title", m.get("topic", "Space Mission")),
+            nasa_image_url=m.get("nasa_image_url", ""),
+            score=int(m.get("score", 0)),
+            xp_awarded=int(m.get("xp_awarded", 0)),
+            completed=bool(m.get("completed", False)),
+            created_at=m.get("created_at", ""),
+        )
+        for m in recent_raw
+    ]
+    return ExplorerProgressResponse(
+        explorer_id=explorer_id,
+        callsign=explorer.get("callsign", "Comet-47"),
+        age_band=explorer.get("age_band", "9-12"),
+        total_xp=total_xp,
+        missions_completed=int(explorer.get("missions_completed", 0)),
+        badges=badges,
+        recent_missions=recent_summaries,
+    )
+
+
+# Optional static frontend hosting when bundled into ./static
+STATIC_DIR = pathlib.Path(__file__).parent / "static"
+if STATIC_DIR.is_dir():
+    assets_dir = STATIC_DIR / "assets"
+    if assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
+
+    @app.get("/{full_path:path}")
+    def serve_spa(full_path: str):
+        if full_path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="API route not found")
+        target = (STATIC_DIR / full_path).resolve()
+        if full_path and target.is_file() and STATIC_DIR.resolve() in target.parents:
+            return FileResponse(target)
+        return FileResponse(STATIC_DIR / "index.html")

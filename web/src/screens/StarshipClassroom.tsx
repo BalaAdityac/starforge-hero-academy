@@ -1,0 +1,639 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Player, type PlayerRef } from '@remotion/player'
+import {
+  ArrowLeft,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  MessageCircleQuestion,
+  Pause,
+  Play,
+  RotateCcw,
+  Sparkles,
+  Trophy,
+  Volume2,
+  VolumeX,
+  XCircle,
+} from 'lucide-react'
+import type {
+  AgeBand,
+  HeroDefinition,
+  MissionRecord,
+  SubmitMissionResponse,
+} from '../types'
+import { SpaceScene, type SpaceSceneProps } from '../components/SpaceScene'
+import { AskHeroDrawer } from '../components/AskHeroDrawer'
+import { submitMission } from '../lib/api'
+import { speakText, stopSpeaking } from '../lib/speech'
+
+interface StarshipClassroomProps {
+  mission: MissionRecord
+  hero: HeroDefinition
+  explorerId: string
+  callsign: string
+  ageBand: AgeBand
+  calmMode: boolean
+  readToMe: boolean
+  onToggleReadToMe: () => void
+  onBackToLaunchpad: () => void
+  onOpenStarMap: () => void
+  onMissionCompleted: (result: SubmitMissionResponse) => void
+}
+
+const FPS = 30
+
+export function StarshipClassroom({
+  mission,
+  hero,
+  explorerId,
+  callsign,
+  ageBand,
+  calmMode,
+  readToMe,
+  onToggleReadToMe,
+  onBackToLaunchpad,
+  onOpenStarMap,
+  onMissionCompleted,
+}: StarshipClassroomProps) {
+  const scenes = mission.payload.scenes
+  const [sceneIndex, setSceneIndex] = useState(0)
+  const [isPlaying, setIsPlaying] = useState(false)
+  const [checkpointOpen, setCheckpointOpen] = useState(false)
+  const [askOpen, setAskOpen] = useState(false)
+  const [answers, setAnswers] = useState<Record<string, string>>({})
+  const [feedback, setFeedback] = useState<{
+    correct: boolean
+    selected: string
+    message: string
+  } | null>(null)
+  const [imageFailed, setImageFailed] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [completion, setCompletion] = useState<SubmitMissionResponse | null>(null)
+
+  const playerRef = useRef<PlayerRef>(null)
+  const activeScene = scenes[sceneIndex] || scenes[0]
+  const durationInFrames = Math.max(FPS * 6, (activeScene?.duration_seconds || 10) * FPS)
+  const hasQuiz = Boolean(
+    activeScene?.checkpoint_question &&
+      (activeScene.correct_option === 'A' || activeScene.correct_option === 'B')
+  )
+  const quizSolved = hasQuiz && answers[String(activeScene.scene_id)] === activeScene.correct_option
+
+  // Reset image fallback when mission changes
+  useEffect(() => {
+    setSceneIndex(0)
+    setAnswers({})
+    setFeedback(null)
+    setCheckpointOpen(false)
+    setCompletion(null)
+    setImageFailed(false)
+    setIsPlaying(false)
+    stopSpeaking()
+  }, [mission.mission_id])
+
+  // Speak scene narration whenever Read to Me is active and playback begins/changes
+  useEffect(() => {
+    if (!activeScene) return
+    if (readToMe && isPlaying && !checkpointOpen && !askOpen) {
+      speakText(`${activeScene.headline}. ${activeScene.narration_script}`)
+    } else if (!isPlaying || checkpointOpen || askOpen) {
+      stopSpeaking()
+    }
+    return () => {
+      stopSpeaking()
+    }
+  }, [activeScene, readToMe, isPlaying, checkpointOpen, askOpen])
+
+  // Auto-pause at the end of scene to present checkpoint quiz or advance
+  useEffect(() => {
+    const player = playerRef.current
+    if (!player) return
+
+    const onEnded = () => {
+      setIsPlaying(false)
+      stopSpeaking()
+      if (hasQuiz && !quizSolved) {
+        setCheckpointOpen(true)
+      }
+    }
+    const onPlay = () => setIsPlaying(true)
+    const onPause = () => setIsPlaying(false)
+
+    player.addEventListener('ended', onEnded)
+    player.addEventListener('play', onPlay)
+    player.addEventListener('pause', onPause)
+    return () => {
+      player.removeEventListener('ended', onEnded)
+      player.removeEventListener('play', onPlay)
+      player.removeEventListener('pause', onPause)
+    }
+  }, [sceneIndex, hasQuiz, quizSolved])
+
+  const jumpToScene = useCallback((idx: number) => {
+    stopSpeaking()
+    setSceneIndex(idx)
+    setCheckpointOpen(false)
+    setFeedback(null)
+    setIsPlaying(false)
+    window.setTimeout(() => {
+      playerRef.current?.seekTo(0)
+    }, 30)
+  }, [])
+
+  const togglePlayback = () => {
+    const player = playerRef.current
+    if (!player) return
+    if (checkpointOpen) return
+    if (isPlaying) {
+      player.pause()
+      stopSpeaking()
+    } else {
+      player.play()
+    }
+  }
+
+  const handleOpenAsk = useCallback(() => {
+    playerRef.current?.pause()
+    stopSpeaking()
+    setIsPlaying(false)
+    setAskOpen(true)
+  }, [])
+
+  // Accessible keyboard controls (ignored when typing inside inputs/dialogs)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (askOpen || completion) return
+      const tag = (e.target as HTMLElement | null)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      if (e.code === 'Space' && !checkpointOpen) {
+        e.preventDefault()
+        togglePlayback()
+      } else if (e.key === 'ArrowRight' && sceneIndex < scenes.length - 1) {
+        e.preventDefault()
+        jumpToScene(sceneIndex + 1)
+      } else if (e.key === 'ArrowLeft' && sceneIndex > 0) {
+        e.preventDefault()
+        jumpToScene(sceneIndex - 1)
+      } else if (e.key.toLowerCase() === 'a') {
+        e.preventDefault()
+        handleOpenAsk()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  })
+
+  const handleAnswer = (choice: 'A' | 'B') => {
+    if (!activeScene) return
+    const isCorrect = choice === activeScene.correct_option
+    setAnswers((prev) => ({
+      ...prev,
+      [String(activeScene.scene_id)]: prev[String(activeScene.scene_id)] === activeScene.correct_option
+        ? activeScene.correct_option
+        : choice,
+    }))
+    if (isCorrect) {
+      const msg = 'Spot on, cadet! +20 bonus star XP earned!'
+      setFeedback({ correct: true, selected: choice, message: msg })
+      if (readToMe) speakText(msg)
+    } else {
+      const msg = 'Almost there! Give the caption another peek and try the other choice.'
+      setFeedback({ correct: false, selected: choice, message: msg })
+      if (readToMe) speakText(msg)
+    }
+  }
+
+  const handleFinishMission = async () => {
+    if (submitting) return
+    playerRef.current?.pause()
+    stopSpeaking()
+    setSubmitting(true)
+    try {
+      const result = await submitMission({
+        mission,
+        explorer_id: explorerId,
+        callsign,
+        age_band: ageBand,
+        answers,
+      })
+      setCompletion(result)
+      onMissionCompleted(result)
+      if (readToMe) {
+        speakText(
+          `Mission complete! You scored ${result.score} percent and earned ${result.xp_awarded || 50} X P!`
+        )
+      }
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const inputProps: SpaceSceneProps = useMemo(
+    () => ({
+      scene: activeScene,
+      missionTitle: mission.payload.mission_title,
+      nasaImageUrl: mission.nasa_image_url,
+      hero,
+      calmMode,
+      imageFailed,
+      onImageError: () => setImageFailed(true),
+    }),
+    [activeScene, mission.payload.mission_title, mission.nasa_image_url, hero, calmMode, imageFailed]
+  )
+
+  const totalQuestions = scenes.filter(
+    (s) => s.checkpoint_question && (s.correct_option === 'A' || s.correct_option === 'B')
+  ).length
+  const solvedCount = scenes.filter(
+    (s) =>
+      s.checkpoint_question &&
+      (s.correct_option === 'A' || s.correct_option === 'B') &&
+      answers[String(s.scene_id)] === s.correct_option
+  ).length
+
+  if (completion) {
+    return (
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 pb-8">
+        <section className="deck-card star-backdrop animate-burst rounded-3xl p-6 text-center sm:p-10">
+          <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-[#F5B942]/20 text-[#F5B942]">
+            <Trophy className="h-11 w-11" />
+          </div>
+          <h1 className="font-display mt-4 text-3xl font-bold text-[#F8FAFC] sm:text-4xl">
+            Mission Complete, {callsign}!
+          </h1>
+          <p className="mt-2 text-base text-[#C6D2F0]">
+            {hero.name} saved <strong className="text-[#F8FAFC]">{mission.payload.mission_title}</strong> to your Star Map Vault for instant offline replay!
+          </p>
+
+          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="rounded-2xl border border-white/15 bg-[#0B1026]/75 p-4">
+              <div className="text-xs font-bold uppercase text-[#C6D2F0]">Score</div>
+              <div className="font-display mt-1 text-3xl font-bold text-[#2DD4BF]">
+                {completion.score}%
+              </div>
+              <div className="text-xs text-[#C6D2F0]">
+                {completion.correct_answers} / {completion.total_questions} checkpoints
+              </div>
+            </div>
+            <div className="rounded-2xl border border-white/15 bg-[#0B1026]/75 p-4">
+              <div className="text-xs font-bold uppercase text-[#C6D2F0]">XP Earned</div>
+              <div className="font-display mt-1 text-3xl font-bold text-[#F5B942]">
+                +{completion.xp_awarded || 0}
+              </div>
+              <div className="text-xs text-[#C6D2F0]">
+                {completion.xp_awarded === 0 ? 'Replay mastered!' : 'Star XP added'}
+              </div>
+            </div>
+            <div className="rounded-2xl border border-white/15 bg-[#0B1026]/75 p-4">
+              <div className="text-xs font-bold uppercase text-[#C6D2F0]">Total XP</div>
+              <div className="font-display mt-1 text-3xl font-bold text-[#F8FAFC]">
+                {completion.total_xp}
+              </div>
+              <div className="text-xs text-[#C6D2F0]">
+                {completion.missions_completed} missions done
+              </div>
+            </div>
+          </div>
+
+          {completion.newly_unlocked_badges.length > 0 && (
+            <div className="mt-6 rounded-2xl border border-[#F5B942]/45 bg-[#F5B942]/12 p-4">
+              <div className="inline-flex items-center gap-2 text-sm font-extrabold text-[#F5B942]">
+                <Sparkles className="h-4 w-4" />
+                New Planet Badge Unlocked!
+              </div>
+              <div className="mt-2 flex flex-wrap justify-center gap-2">
+                {completion.newly_unlocked_badges.map((badge) => (
+                  <span
+                    key={badge.id}
+                    className="rounded-full px-4 py-1.5 text-sm font-bold text-[#0B1026]"
+                    style={{ backgroundColor: badge.color }}
+                  >
+                    {badge.planet}: {badge.name}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
+            <button
+              type="button"
+              onClick={onOpenStarMap}
+              className="tap-target rounded-2xl bg-[#F5B942] px-6 py-3 font-display text-lg font-bold text-[#0B1026] transition hover:brightness-110"
+            >
+              Open Star Map
+            </button>
+            <button
+              type="button"
+              onClick={onBackToLaunchpad}
+              className="tap-target rounded-2xl border border-white/20 bg-white/10 px-6 py-3 font-display text-lg font-bold text-[#F8FAFC] transition hover:bg-white/20"
+            >
+              New Mission
+            </button>
+          </div>
+        </section>
+      </div>
+    )
+  }
+
+  return (
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 pb-8">
+      {/* Top classroom bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={onBackToLaunchpad}
+          className="tap-target inline-flex items-center gap-2 rounded-xl border border-white/15 bg-[#131B3A] px-3.5 py-2 text-sm font-bold text-[#F8FAFC] transition hover:border-white/35"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Launchpad
+        </button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold text-[#C6D2F0]">
+            Checkpoints: {solvedCount}/{totalQuestions}
+          </span>
+          {mission.cached_offline && (
+            <span className="rounded-full bg-[#2DD4BF]/15 px-3 py-1.5 text-xs font-bold text-[#2DD4BF]">
+              Saved Offline
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={onToggleReadToMe}
+            aria-pressed={readToMe}
+            className={`tap-target inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-bold transition ${
+              readToMe
+                ? 'border-[#2DD4BF] bg-[#2DD4BF]/15 text-[#2DD4BF]'
+                : 'border-white/15 bg-[#131B3A] text-[#C6D2F0]'
+            }`}
+          >
+            {readToMe ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+            Read to Me
+          </button>
+          <button
+            type="button"
+            onClick={handleOpenAsk}
+            className="tap-target inline-flex items-center gap-2 rounded-xl bg-[#F5B942] px-4 py-2 text-sm font-extrabold text-[#0B1026] shadow transition hover:brightness-110"
+          >
+            <MessageCircleQuestion className="h-4 w-4" />
+            Ask {hero.name}
+          </button>
+        </div>
+      </div>
+
+      {/* Mission Heading */}
+      <div className="px-1">
+        <h1 className="font-display text-2xl font-bold text-[#F8FAFC] sm:text-3xl">
+          {mission.payload.mission_title}
+        </h1>
+        <p className="mt-1 text-sm text-[#C6D2F0]">{mission.payload.hero_intro}</p>
+      </div>
+
+      {/* Remotion Interactive Video Stage */}
+      <section className="deck-card relative overflow-hidden rounded-3xl p-2 sm:p-3">
+        <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-[#0B1026]">
+          <Player
+            key={`${mission.mission_id}-${sceneIndex}`}
+            ref={playerRef}
+            component={SpaceScene}
+            inputProps={inputProps}
+            durationInFrames={durationInFrames}
+            fps={FPS}
+            compositionWidth={1280}
+            compositionHeight={720}
+            style={{ width: '100%', height: '100%' }}
+            controls={false}
+            acknowledgeRemotionLicense
+          />
+
+          {/* Auto-pausing Checkpoint Overlay */}
+          {checkpointOpen && hasQuiz && (
+            <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#0B1026]/92 p-4 backdrop-blur-sm">
+              <div className="w-full max-w-xl rounded-3xl border border-[#F5B942]/50 bg-[#131B3A] p-5 shadow-2xl sm:p-6">
+                <div className="text-xs font-extrabold uppercase tracking-wider text-[#F5B942]">
+                  Checkpoint Quiz · Scene {activeScene.scene_id}
+                </div>
+                <h2 className="font-display mt-2 text-xl font-bold text-[#F8FAFC] sm:text-2xl">
+                  {activeScene.checkpoint_question}
+                </h2>
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {(['A', 'B'] as const).map((opt) => {
+                    const text = opt === 'A' ? activeScene.option_a : activeScene.option_b
+                    const picked = feedback?.selected === opt
+                    const isRight = opt === activeScene.correct_option
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() => handleAnswer(opt)}
+                        className={`tap-target flex items-center gap-3 rounded-2xl border p-4 text-left text-sm font-bold transition sm:text-base ${
+                          picked && feedback?.correct
+                            ? 'border-[#34D399] bg-[#34D399]/20 text-[#F8FAFC]'
+                            : picked && !feedback?.correct
+                              ? 'border-[#FB7185] bg-[#FB7185]/20 text-[#F8FAFC]'
+                              : 'border-white/20 bg-[#0B1026]/80 text-[#F8FAFC] hover:border-[#F5B942]'
+                        }`}
+                      >
+                        <span
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold"
+                          style={{
+                            backgroundColor:
+                              picked && isRight ? '#34D399' : picked ? '#FB7185' : '#233061',
+                            color: picked ? '#0B1026' : '#F8FAFC',
+                          }}
+                        >
+                          {opt}
+                        </span>
+                        <span className="flex-1">{text}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+
+                {feedback && (
+                  <div
+                    role="status"
+                    className={`mt-4 flex items-center gap-2 rounded-2xl px-4 py-3 text-sm font-bold ${
+                      feedback.correct
+                        ? 'bg-[#34D399]/18 text-[#34D399]'
+                        : 'bg-[#FB7185]/18 text-[#FB7185]'
+                    }`}
+                  >
+                    {feedback.correct ? (
+                      <CheckCircle2 className="h-5 w-5 shrink-0" />
+                    ) : (
+                      <XCircle className="h-5 w-5 shrink-0" />
+                    )}
+                    <span>{feedback.message}</span>
+                  </div>
+                )}
+
+                <div className="mt-4 flex justify-end gap-2">
+                  {feedback?.correct && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCheckpointOpen(false)
+                        if (sceneIndex < scenes.length - 1) {
+                          jumpToScene(sceneIndex + 1)
+                        } else {
+                          void handleFinishMission()
+                        }
+                      }}
+                      className="tap-target rounded-xl bg-[#F5B942] px-5 py-2.5 text-sm font-extrabold text-[#0B1026] transition hover:brightness-110"
+                    >
+                      {sceneIndex < scenes.length - 1 ? 'Next Scene →' : 'Claim Star XP →'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Playback Controls */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 px-2 pb-1">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={togglePlayback}
+              className="tap-target inline-flex items-center gap-2 rounded-xl bg-[#F5B942] px-4 py-2 text-sm font-extrabold text-[#0B1026] transition hover:brightness-110"
+            >
+              {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+              {isPlaying ? 'Pause' : 'Play Scene'}
+            </button>
+            <button
+              type="button"
+              onClick={() => jumpToScene(sceneIndex)}
+              aria-label="Replay current scene"
+              className="tap-target flex items-center justify-center rounded-xl border border-white/15 bg-[#0B1026]/80 text-[#F8FAFC] hover:border-white/35"
+            >
+              <RotateCcw className="h-4 w-4" />
+            </button>
+            {hasQuiz && (
+              <button
+                type="button"
+                onClick={() => {
+                  playerRef.current?.pause()
+                  setIsPlaying(false)
+                  setCheckpointOpen(true)
+                }}
+                className="tap-target rounded-xl border border-[#2DD4BF]/50 bg-[#2DD4BF]/15 px-3.5 py-2 text-sm font-bold text-[#2DD4BF] transition hover:bg-[#2DD4BF]/25"
+              >
+                {quizSolved ? '✓ Quiz Done' : 'Take Checkpoint Quiz'}
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={sceneIndex === 0}
+              onClick={() => jumpToScene(sceneIndex - 1)}
+              className="tap-target inline-flex items-center gap-1 rounded-xl border border-white/15 bg-[#0B1026]/80 px-3 py-2 text-sm font-bold text-[#F8FAFC] disabled:opacity-40"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              Prev
+            </button>
+            {sceneIndex < scenes.length - 1 ? (
+              <button
+                type="button"
+                onClick={() => jumpToScene(sceneIndex + 1)}
+                className="tap-target inline-flex items-center gap-1 rounded-xl border border-white/25 bg-[#233061] px-4 py-2 text-sm font-bold text-[#F8FAFC] hover:border-[#F5B942]"
+              >
+                Next
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void handleFinishMission()}
+                className="tap-target inline-flex items-center gap-1.5 rounded-xl bg-[#34D399] px-4 py-2 text-sm font-extrabold text-[#0B1026] transition hover:brightness-110"
+              >
+                <Trophy className="h-4 w-4" />
+                {submitting ? 'Saving…' : 'Finish & Claim XP'}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Live voice pulse + keyboard shortcuts */}
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-2 px-2 pb-1 text-xs text-[#C6D2F0]/80">
+          <div className="flex items-center gap-2">
+            {readToMe && isPlaying && !checkpointOpen && !askOpen && (
+              <span
+                aria-live="polite"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#2DD4BF]/15 px-2.5 py-0.5 font-bold text-[#2DD4BF]"
+              >
+                <span className="inline-flex h-3 items-center gap-0.5" aria-hidden="true">
+                  <span className="animate-voice-bar h-2 w-0.5 rounded-full bg-[#2DD4BF]" />
+                  <span className="animate-voice-bar h-3 w-0.5 rounded-full bg-[#2DD4BF] [animation-delay:120ms]" />
+                  <span className="animate-voice-bar h-2 w-0.5 rounded-full bg-[#2DD4BF] [animation-delay:240ms]" />
+                </span>
+                Narrating…
+              </span>
+            )}
+          </div>
+          <div className="hidden items-center gap-3 sm:flex">
+            <span><kbd className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[11px]">Space</kbd> Play/Pause</span>
+            <span><kbd className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[11px]">←/→</kbd> Scenes</span>
+            <span><kbd className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[11px]">A</kbd> Ask {hero.name}</span>
+          </div>
+        </div>
+      </section>
+
+      {/* Scene Timeline Pills */}
+      <nav aria-label="Mission scenes" className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        {scenes.map((s, idx) => {
+          const active = idx === sceneIndex
+          const sHasQuiz = Boolean(s.checkpoint_question && (s.correct_option === 'A' || s.correct_option === 'B'))
+          const sSolved = sHasQuiz && answers[String(s.scene_id)] === s.correct_option
+          return (
+            <button
+              key={s.scene_id}
+              type="button"
+              onClick={() => jumpToScene(idx)}
+              className={`tap-target flex flex-col items-start rounded-2xl border p-3 text-left transition ${
+                active
+                  ? 'border-[#F5B942] bg-[#1A244B]'
+                  : 'border-white/12 bg-[#131B3A]/85 hover:border-white/30'
+              }`}
+            >
+              <div className="flex w-full items-center justify-between text-xs font-bold">
+                <span className={active ? 'text-[#F5B942]' : 'text-[#C6D2F0]'}>
+                  Scene {s.scene_id}
+                </span>
+                {sHasQuiz && (
+                  <span className={sSolved ? 'text-[#34D399]' : 'text-[#2DD4BF]'}>
+                    {sSolved ? '✓ Quiz' : '★ Quiz'}
+                  </span>
+                )}
+              </div>
+              <span className="mt-1 line-clamp-1 text-sm font-bold text-[#F8FAFC]">
+                {s.headline}
+              </span>
+            </button>
+          )
+        })}
+      </nav>
+
+      {/* Grounded Fact Card */}
+      <section className="rounded-2xl border border-white/12 bg-[#131B3A]/75 p-4 text-sm leading-relaxed text-[#C6D2F0]">
+        <strong className="text-[#F8FAFC]">Mission Fact File: </strong>
+        {mission.source_fact_summary}
+      </section>
+
+      <AskHeroDrawer
+        open={askOpen}
+        onClose={() => setAskOpen(false)}
+        missionId={mission.mission_id}
+        hero={hero}
+        sceneContext={`${activeScene?.headline ?? ''}: ${activeScene?.narration_script ?? ''}`}
+        ageBand={ageBand}
+        readToMe={readToMe}
+      />
+    </div>
+  )
+}

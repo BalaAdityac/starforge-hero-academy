@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Player, type PlayerRef } from '@remotion/player'
+import gsap from 'gsap'
 import {
   ArrowLeft,
   BookText,
@@ -8,6 +9,7 @@ import {
   ChevronRight,
   MessageCircleQuestion,
   Monitor,
+  Music,
   Pause,
   Play,
   RotateCcw,
@@ -28,7 +30,17 @@ import { SpaceScene, type SpaceSceneProps } from '../components/SpaceScene'
 import { AskHeroDrawer } from '../components/AskHeroDrawer'
 import { ComicNotes } from '../components/ComicNotes'
 import { submitMission } from '../lib/api'
-import { speakText, stopSpeaking } from '../lib/speech'
+import { speakAsHero, stopSpeaking } from '../lib/speech'
+import {
+  isSfxEnabled,
+  setSfxEnabled,
+  sfxCorrect,
+  sfxImpact,
+  sfxVictory,
+  sfxWhoosh,
+  sfxWrong,
+  sfxZap,
+} from '../lib/sfx'
 
 interface StarshipClassroomProps {
   mission: MissionRecord
@@ -66,6 +78,9 @@ export function StarshipClassroom({
   const [askOpen, setAskOpen] = useState(false)
   const [shortMode, setShortMode] = useState(false)
   const [notesOpen, setNotesOpen] = useState(false)
+  const [sfxOn, setSfxOn] = useState(() => isSfxEnabled())
+  const [voiceSource, setVoiceSource] = useState<'neural' | 'browser' | null>(null)
+  const [wrongAttempts, setWrongAttempts] = useState<Record<string, number>>({})
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [feedback, setFeedback] = useState<{
     correct: boolean
@@ -77,6 +92,8 @@ export function StarshipClassroom({
   const [completion, setCompletion] = useState<SubmitMissionResponse | null>(null)
 
   const playerRef = useRef<PlayerRef>(null)
+  const stageRef = useRef<HTMLElement>(null)
+  const quizCardRef = useRef<HTMLDivElement>(null)
   const activeScene = scenes[sceneIndex] || scenes[0]
   const durationInFrames = Math.max(FPS * 6, (activeScene?.duration_seconds || 10) * FPS)
   const hasQuiz = Boolean(
@@ -85,30 +102,61 @@ export function StarshipClassroom({
   )
   const quizSolved = hasQuiz && answers[String(activeScene.scene_id)] === activeScene.correct_option
 
-  // Reset image fallback when mission changes
+  // Reset image fallback & attempts when mission changes
   useEffect(() => {
     setSceneIndex(0)
     setAnswers({})
+    setWrongAttempts({})
     setFeedback(null)
     setCheckpointOpen(false)
     setCompletion(null)
     setImageFailed(false)
     setIsPlaying(false)
+    setVoiceSource(null)
     stopSpeaking()
   }, [mission.mission_id])
 
-  // Speak scene narration whenever Read to Me is active and playback begins/changes
+  // GSAP transform/opacity-only comic entrance (skipped in Calm Mode for reduced motion)
+  useEffect(() => {
+    if (calmMode || !stageRef.current) return
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        stageRef.current,
+        { scale: 0.96, y: 12, opacity: 0.6 },
+        { scale: 1, y: 0, opacity: 1, duration: 0.38, ease: 'back.out(1.4)', clearProps: 'transform' }
+      )
+    })
+    return () => ctx.revert()
+  }, [sceneIndex, shortMode, calmMode])
+
+  useEffect(() => {
+    if (!checkpointOpen || calmMode || !quizCardRef.current) return
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        quizCardRef.current,
+        { scale: 0.88, y: 20, opacity: 0 },
+        { scale: 1, y: 0, opacity: 1, duration: 0.32, ease: 'back.out(1.6)', clearProps: 'transform' }
+      )
+    })
+    return () => ctx.revert()
+  }, [checkpointOpen, calmMode])
+
+  // Play character-matched neural voiceover (edge-tts) whenever Read to Me is active
   useEffect(() => {
     if (!activeScene) return
     if (readToMe && isPlaying && !checkpointOpen && !askOpen) {
-      speakText(`${activeScene.headline}. ${activeScene.narration_script}`)
+      void speakAsHero(hero.id, `${activeScene.headline}. ${activeScene.narration_script}`, {
+        onStart: (src) => setVoiceSource(src),
+        onEnd: () => setVoiceSource(null),
+      })
     } else if (!isPlaying || checkpointOpen || askOpen) {
       stopSpeaking()
+      setVoiceSource(null)
     }
     return () => {
       stopSpeaking()
     }
-  }, [activeScene, readToMe, isPlaying, checkpointOpen, askOpen])
+  }, [activeScene, hero.id, readToMe, isPlaying, checkpointOpen, askOpen])
 
   // Auto-pause at the end of scene to present checkpoint quiz or advance
   useEffect(() => {
@@ -118,7 +166,9 @@ export function StarshipClassroom({
     const onEnded = () => {
       setIsPlaying(false)
       stopSpeaking()
+      setVoiceSource(null)
       if (hasQuiz && !quizSolved) {
+        sfxImpact()
         setCheckpointOpen(true)
       }
     }
@@ -137,6 +187,8 @@ export function StarshipClassroom({
 
   const jumpToScene = useCallback((idx: number) => {
     stopSpeaking()
+    setVoiceSource(null)
+    sfxWhoosh()
     setSceneIndex(idx)
     setCheckpointOpen(false)
     setFeedback(null)
@@ -153,7 +205,9 @@ export function StarshipClassroom({
     if (isPlaying) {
       player.pause()
       stopSpeaking()
+      setVoiceSource(null)
     } else {
+      sfxImpact()
       player.play()
     }
   }
@@ -161,6 +215,8 @@ export function StarshipClassroom({
   const handleOpenAsk = useCallback(() => {
     playerRef.current?.pause()
     stopSpeaking()
+    setVoiceSource(null)
+    sfxZap()
     setIsPlaying(false)
     setAskOpen(true)
   }, [])
@@ -191,21 +247,29 @@ export function StarshipClassroom({
 
   const handleAnswer = (choice: 'A' | 'B') => {
     if (!activeScene) return
+    const sid = String(activeScene.scene_id)
     const isCorrect = choice === activeScene.correct_option
     setAnswers((prev) => ({
       ...prev,
-      [String(activeScene.scene_id)]: prev[String(activeScene.scene_id)] === activeScene.correct_option
-        ? activeScene.correct_option
-        : choice,
+      [sid]:
+        prev[sid] === activeScene.correct_option ? activeScene.correct_option : choice,
     }))
     if (isCorrect) {
+      sfxCorrect()
       const msg = 'Spot on, cadet! +20 bonus star XP earned!'
       setFeedback({ correct: true, selected: choice, message: msg })
-      if (readToMe) speakText(msg)
+      if (readToMe) void speakAsHero(hero.id, msg)
     } else {
-      const msg = 'Almost there! Give the caption another peek and try the other choice.'
+      sfxWrong()
+      const count = (wrongAttempts[sid] || 0) + 1
+      setWrongAttempts((prev) => ({ ...prev, [sid]: count }))
+      // Adaptive hint sequence (educator-toolkit): escalating clue per retry
+      const msg =
+        count >= 2
+          ? `Hero Hint: Look right at "${activeScene.visual_keyword}"—remember: ${activeScene.caption_text}`
+          : 'Almost there! Re-read the speech box clue and give the other option a shot.'
       setFeedback({ correct: false, selected: choice, message: msg })
-      if (readToMe) speakText(msg)
+      if (readToMe) void speakAsHero(hero.id, msg)
     }
   }
 
@@ -222,10 +286,12 @@ export function StarshipClassroom({
         age_band: ageBand,
         answers,
       })
+      sfxVictory()
       setCompletion(result)
       onMissionCompleted(result)
       if (readToMe) {
-        speakText(
+        void speakAsHero(
+          hero.id,
           `Mission complete! You scored ${result.score} percent and earned ${result.xp_awarded || 50} X P!`
         )
       }
@@ -411,6 +477,24 @@ export function StarshipClassroom({
           </button>
           <button
             type="button"
+            onClick={() => {
+              const next = !sfxOn
+              setSfxOn(next)
+              setSfxEnabled(next)
+            }}
+            aria-pressed={sfxOn}
+            title="Toggle comic sound effects"
+            className={`tap-target inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-bold transition ${
+              sfxOn
+                ? 'border-[#60A5FA] bg-[#60A5FA]/15 text-[#60A5FA]'
+                : 'border-white/15 bg-[#131B3A] text-[#C6D2F0]'
+            }`}
+          >
+            <Music className="h-4 w-4" />
+            SFX
+          </button>
+          <button
+            type="button"
             onClick={handleOpenAsk}
             className="tap-target inline-flex items-center gap-2 rounded-xl bg-[#F5B942] px-4 py-2 text-sm font-extrabold text-[#0B1026] shadow transition hover:brightness-110"
           >
@@ -420,16 +504,23 @@ export function StarshipClassroom({
         </div>
       </div>
 
-      {/* Mission Heading */}
+      {/* Mission Heading + Educator Objective */}
       <div className="px-1">
         <h1 className="font-comic text-3xl tracking-wide text-[#F8FAFC] sm:text-4xl">
           {mission.payload.mission_title}
         </h1>
         <p className="mt-1 text-sm text-[#C6D2F0]">{mission.payload.hero_intro}</p>
+        <div className="mt-2 inline-flex flex-wrap items-center gap-2 rounded-xl border border-white/12 bg-[#131B3A]/75 px-3 py-1.5 text-xs font-bold text-[#C6D2F0]">
+          <span className="text-[#2DD4BF]">MISSION GOAL:</span>
+          <span>
+            Explore <strong>{mission.topic}</strong> across {scenes.length} comic panels and solve{' '}
+            {totalQuestions} checkpoint{totalQuestions === 1 ? '' : 's'} with {hero.name}.
+          </span>
+        </div>
       </div>
 
       {/* Remotion Motion-Comic Interactive Video Stage */}
-      <section className="deck-card relative overflow-hidden rounded-3xl p-2 sm:p-3">
+      <section ref={stageRef} className="deck-card relative overflow-hidden rounded-3xl p-2 sm:p-3">
         <div
           className={`relative mx-auto overflow-hidden rounded-2xl bg-[#0B1026] ${
             shortMode ? 'aspect-[9/16] max-h-[680px] w-full max-w-[390px]' : 'aspect-video w-full'
@@ -452,7 +543,10 @@ export function StarshipClassroom({
           {/* Auto-pausing Checkpoint Overlay */}
           {checkpointOpen && hasQuiz && (
             <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#0B1026]/92 p-4 backdrop-blur-sm">
-              <div className="w-full max-w-xl rounded-3xl border border-[#F5B942]/50 bg-[#131B3A] p-5 shadow-2xl sm:p-6">
+              <div
+                ref={quizCardRef}
+                className="w-full max-w-xl rounded-3xl border border-[#F5B942]/50 bg-[#131B3A] p-5 shadow-2xl sm:p-6"
+              >
                 <div className="text-xs font-extrabold uppercase tracking-wider text-[#F5B942]">
                   Checkpoint Quiz · Scene {activeScene.scene_id}
                 </div>
@@ -614,7 +708,7 @@ export function StarshipClassroom({
                   <span className="animate-voice-bar h-3 w-0.5 rounded-full bg-[#2DD4BF] [animation-delay:120ms]" />
                   <span className="animate-voice-bar h-2 w-0.5 rounded-full bg-[#2DD4BF] [animation-delay:240ms]" />
                 </span>
-                Narrating…
+                {voiceSource === 'neural' ? `${hero.name} Neural Voice` : 'Narrating…'}
               </span>
             )}
           </div>

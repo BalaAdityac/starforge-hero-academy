@@ -34,6 +34,14 @@ export function StarMap({
   const xpPercent = Math.min(100, Math.round((totalXp / xpTarget) * 100))
 
   const heroMap = new Map(heroes.map((h) => [h.id, h]))
+  const masteryRank =
+    totalXp >= 800
+      ? { label: 'Cosmic Champion', color: '#60A5FA' }
+      : totalXp >= 500
+        ? { label: 'Avenger Scholar', color: '#F97316' }
+        : totalXp >= 150
+          ? { label: 'Star Wingman', color: '#2DD4BF' }
+          : { label: 'Academy Cadet', color: '#F5B942' }
   const filteredMissions =
     heroFilter === 'all'
       ? offlineMissions
@@ -46,9 +54,17 @@ export function StarMap({
       <section className="deck-card star-backdrop rounded-3xl p-5 sm:p-8">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-xs font-extrabold uppercase tracking-wider text-[#2DD4BF]">
-              Star Map · Offline Vault
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-[#2DD4BF]">
+                Star Map · Offline Vault
+              </p>
+              <span
+                className="rounded-full px-2.5 py-0.5 text-[11px] font-black uppercase text-[#0B1026]"
+                style={{ backgroundColor: masteryRank.color }}
+              >
+                Rank: {masteryRank.label}
+              </span>
+            </div>
             <h1 className="font-display mt-1 text-3xl font-bold text-[#F8FAFC] sm:text-4xl">
               {callsign}'s Galaxy Log
             </h1>

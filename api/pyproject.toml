@@ -11,6 +11,7 @@ dependencies = [
     "google-genai>=1.0.0",
     "google-cloud-firestore>=2.19.0",
     "mcp>=1.2.0",
+    "edge-tts>=7.4.3",
 ]
 
 [build-system]

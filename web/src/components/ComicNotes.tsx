@@ -191,6 +191,18 @@ export function ComicNotes({
         })}
       </div>
 
+      {/* Educator Mini-Challenge Transfer Box */}
+      <div className="border-t-4 border-[#050814] bg-[#FEF3C7] p-4 text-[#050814] sm:p-5">
+        <div className="inline-flex items-center gap-1.5 border-2 border-[#050814] bg-[#050814] px-2.5 py-0.5 text-[11px] font-black uppercase text-[#FDE047]">
+          Try This Mission Off-Screen!
+        </div>
+        <p className="mt-2 text-sm font-bold leading-snug">
+          Explain <strong>{mission.topic}</strong> to a friend, parent, or toy in{' '}
+          <strong>one short sentence</strong>, then sketch your favorite comic panel from memory!
+          {hero.name} awards bonus hero confidence every time you teach what you learned.
+        </p>
+      </div>
+
       {/* Secret Fact File Footer Banner */}
       <div className="border-t-4 border-[#050814] bg-[#0B1026] p-4 text-[#F8FAFC] sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

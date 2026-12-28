@@ -2,7 +2,8 @@ import React, { useState } from 'react'
 import { Mic, MicOff, Send, ShieldCheck, Sparkles, Volume2, X } from 'lucide-react'
 import type { AgeBand, HeroDefinition } from '../types'
 import { askHero } from '../lib/api'
-import { canListen, speakText, startVoiceCapture } from '../lib/speech'
+import { canListen, speakAsHero, startVoiceCapture } from '../lib/speech'
+import { sfxZap } from '../lib/sfx'
 
 interface AskHeroDrawerProps {
   open: boolean
@@ -48,6 +49,7 @@ export function AskHeroDrawer({
     const trimmed = rawText.trim()
     if (!trimmed || loading) return
     setQuestion('')
+    sfxZap()
     setMessages((prev) => [...prev, { id: `k-${Date.now()}`, role: 'kid', text: trimmed }])
     setLoading(true)
     try {
@@ -67,7 +69,7 @@ export function AskHeroDrawer({
         },
       ])
       if (readToMe) {
-        speakText(reply.answer)
+        void speakAsHero(hero.id, reply.answer)
       }
     } finally {
       setLoading(false)
@@ -163,7 +165,7 @@ export function AskHeroDrawer({
                 {msg.role === 'hero' && (
                   <button
                     type="button"
-                    onClick={() => speakText(msg.text)}
+                    onClick={() => void speakAsHero(hero.id, msg.text)}
                     className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-[#C6D2F0] hover:text-[#F5B942]"
                   >
                     <Volume2 className="h-3.5 w-3.5" />

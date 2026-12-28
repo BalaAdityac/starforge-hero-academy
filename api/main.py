@@ -8,8 +8,9 @@ from datetime import datetime, timezone
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
 
 from heroes import compute_badges, get_hero, list_public_heroes
 from lesson_generator import answer_hero_question, generate_mission_payload
@@ -26,9 +27,15 @@ from schemas import (
     SubmitMissionResponse,
 )
 from store import store
+from tts import list_voice_cast, synthesize_hero_speech
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+
+class TTSRequest(BaseModel):
+    hero_id: str = "iron-man"
+    text: str = Field(min_length=1, max_length=600)
 
 app = FastAPI(
     title="Project StarForge API",
@@ -66,6 +73,32 @@ def health_check() -> dict[str, str | bool]:
 def get_heroes() -> list[HeroDefinition]:
     """Return the static superhero mentor roster (cached client-side by Workbox)."""
     return list_public_heroes()
+
+
+@app.get("/api/voices")
+def get_voices() -> list[dict[str, str]]:
+    """Return the character-matched neural voice cast powered by edge-tts."""
+    return list_voice_cast()
+
+
+@app.post("/api/tts")
+async def generate_tts(req: TTSRequest) -> Response:
+    """Return realistic cached character-tuned MP3 speech for a superhero mentor."""
+    try:
+        audio_bytes, voice_name = await synthesize_hero_speech(req.hero_id, req.text)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.warning("TTS synthesis failed for hero=%s: %s", req.hero_id, exc)
+        raise HTTPException(status_code=503, detail="Neural voice temporarily unavailable") from exc
+    return Response(
+        content=audio_bytes,
+        media_type="audio/mpeg",
+        headers={
+            "Cache-Control": "public, max-age=86400",
+            "X-StarForge-Voice": voice_name,
+        },
+    )
 
 
 @app.post("/api/missions/generate", response_model=MissionRecord)

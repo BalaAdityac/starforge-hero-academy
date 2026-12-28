@@ -55,6 +55,10 @@ export const SpaceScene: React.FC<SpaceSceneProps> = ({
   const microShakeX =
     calmMode || frame > 9 ? 0 : Math.sin(frame * 2.8) * (9 - frame) * 0.7
 
+  // Anime/comic-edit opening impact flash (frames 0-4)
+  const flashOpacity =
+    calmMode || frame > 5 ? 0 : interpolate(frame, [0, 2, 5], [0.72, 0.35, 0], { extrapolateRight: 'clamp' })
+
   const imageZoom = calmMode ? 1 : interpolate(frame, [0, durationInFrames], [1, 1.12])
   const sfxPop = calmMode
     ? 1
@@ -399,6 +403,19 @@ export const SpaceScene: React.FC<SpaceSceneProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Anime/comic-edit opening flash */}
+      {flashOpacity > 0.01 && (
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            backgroundColor: '#FFFDF4',
+            opacity: flashOpacity,
+            pointerEvents: 'none',
+          }}
+        />
+      )}
 
       {/* Outer heavy comic ink frame */}
       <div

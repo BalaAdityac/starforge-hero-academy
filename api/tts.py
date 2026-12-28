@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 import os
@@ -9,6 +10,16 @@ from typing import Any
 from heroes import get_hero
 
 logger = logging.getLogger(__name__)
+
+_INFLIGHT_LOCKS: dict[str, asyncio.Lock] = {}
+
+
+def _get_lock(key: str) -> asyncio.Lock:
+    lock = _INFLIGHT_LOCKS.get(key)
+    if lock is None:
+        lock = asyncio.Lock()
+        _INFLIGHT_LOCKS[key] = lock
+    return lock
 
 TTS_CACHE_DIR = pathlib.Path(
     os.environ.get("STARFORGE_TTS_CACHE", "./data/tts_cache")
@@ -176,28 +187,47 @@ async def synthesize_hero_speech(hero_id: str, text: str) -> tuple[bytes, str]:
     if edge_cache_path.is_file() and edge_cache_path.stat().st_size > 256:
         return edge_cache_path.read_bytes(), cfg["voice"]
 
-    import edge_tts  # type: ignore[import-not-found]
+    async with _get_lock(edge_key):
+        # Double-check after waiting for any concurrent preload/play request
+        if edge_cache_path.is_file() and edge_cache_path.stat().st_size > 256:
+            return edge_cache_path.read_bytes(), cfg["voice"]
 
-    communicate = edge_tts.Communicate(
-        text=clean_text,
-        voice=cfg["voice"],
-        rate=cfg["rate"],
-        pitch=cfg["pitch"],
-    )
-    chunks: list[bytes] = []
-    async for chunk in communicate.stream():
-        if chunk.get("type") == "audio":
-            data = chunk.get("data")
-            if isinstance(data, bytes):
-                chunks.append(data)
+        import edge_tts  # type: ignore[import-not-found]
 
-    audio_bytes = b"".join(chunks)
-    if len(audio_bytes) < 256:
-        raise RuntimeError("TTS returned empty audio payload.")
+        async def _fetch_edge() -> bytes:
+            communicate = edge_tts.Communicate(
+                text=clean_text,
+                voice=cfg["voice"],
+                rate=cfg["rate"],
+                pitch=cfg["pitch"],
+            )
+            chunks: list[bytes] = []
+            async for chunk in communicate.stream():
+                if chunk.get("type") == "audio":
+                    data = chunk.get("data")
+                    if isinstance(data, bytes):
+                        chunks.append(data)
+            return b"".join(chunks)
 
-    try:
-        edge_cache_path.write_bytes(audio_bytes)
-    except Exception as exc:
-        logger.warning("Could not write TTS cache file: %s", exc)
+        audio_bytes = b""
+        last_err: Exception | None = None
+        for attempt in range(2):
+            try:
+                audio_bytes = await asyncio.wait_for(_fetch_edge(), timeout=12.0)
+                if len(audio_bytes) >= 256:
+                    break
+            except Exception as exc:
+                last_err = exc
+                logger.warning("edge-tts attempt %d failed for %s: %s", attempt + 1, hero_id, exc)
+                if attempt == 0:
+                    await asyncio.sleep(0.25)
 
-    return audio_bytes, cfg["voice"]
+        if len(audio_bytes) < 256:
+            raise RuntimeError(f"TTS returned empty audio payload ({last_err}).")
+
+        try:
+            edge_cache_path.write_bytes(audio_bytes)
+        except Exception as exc:
+            logger.warning("Could not write TTS cache file: %s", exc)
+
+        return audio_bytes, cfg["voice"]

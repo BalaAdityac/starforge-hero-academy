@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
-import { BookOpen, Compass, Moon, Rocket, Tv, WifiOff } from 'lucide-react'
+import { BookOpen, Compass, Moon, Palette, Rocket, Tv, WifiOff } from 'lucide-react'
 import {
   DEFAULT_HEROES,
   type ExplorerProfile,
@@ -30,6 +30,13 @@ import {
 import { Launchpad } from './screens/Launchpad'
 import { ReloadPrompt } from './components/ReloadPrompt'
 
+const THEMES = [
+  { id: 'midnight-galaxy', label: 'Midnight Galaxy' },
+  { id: 'tech-innovation', label: 'Tech Innovation' },
+  { id: 'ocean-depths', label: 'Ocean Depths' },
+  { id: 'golden-hour', label: 'Golden Hour' },
+] as const
+
 const OrbitalCanvas = lazy(() => import('./components/OrbitalCanvas'))
 const StarshipClassroom = lazy(() =>
   import('./screens/StarshipClassroom').then((m) => ({ default: m.StarshipClassroom }))
@@ -41,6 +48,13 @@ const StarMap = lazy(() =>
 export function App() {
   const [screen, setScreen] = useState<ScreenId>('launchpad')
   const [profile, setProfile] = useState<ExplorerProfile>(() => defaultProfile())
+  const [themeId, setThemeId] = useState<string>(() => {
+    try {
+      return localStorage.getItem('starforge-theme') || 'midnight-galaxy'
+    } catch {
+      return 'midnight-galaxy'
+    }
+  })
   const [builtInHeroes, setBuiltInHeroes] = useState<HeroDefinition[]>(DEFAULT_HEROES)
   const [customHeroes, setCustomHeroes] = useState<HeroDefinition[]>([])
   const [heroOverrides, setHeroOverrides] = useState<Record<string, string>>({})
@@ -90,11 +104,17 @@ export function App() {
     }
   }, [])
 
-  // Sync accessibility modes onto <body>
+  // Sync accessibility modes and theme-factory preset onto <body>
   useEffect(() => {
     document.body.classList.toggle('easy-read', profile.easy_read)
     document.body.classList.toggle('calm-mode', profile.calm_mode)
-  }, [profile.easy_read, profile.calm_mode])
+    document.body.dataset.theme = themeId
+    try {
+      localStorage.setItem('starforge-theme', themeId)
+    } catch {
+      // Ignore storage failures
+    }
+  }, [profile.easy_read, profile.calm_mode, themeId])
 
   // Track online/offline state for clear status indicator
   useEffect(() => {
@@ -249,7 +269,7 @@ export function App() {
     heroes[0]
 
   return (
-    <div className="relative min-h-screen bg-[#0B1026] text-[#F8FAFC]">
+    <div className="relative min-h-screen text-[var(--ink)]">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-[#F5B942] focus:px-4 focus:py-2 focus:font-bold focus:text-[#0B1026]"
@@ -263,7 +283,10 @@ export function App() {
 
       <div className="relative z-10">
       {/* Header Navigation */}
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0B1026]/88 backdrop-blur-md">
+      <header
+        className="sticky top-0 z-40 border-b border-white/10 backdrop-blur-md"
+        style={{ backgroundColor: 'color-mix(in srgb, var(--bg-space) 88%, transparent)' }}
+      >
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <button
             type="button"
@@ -327,7 +350,7 @@ export function App() {
             </button>
           </nav>
 
-          {/* Accessibility Toggles */}
+          {/* Accessibility & Theme Toggles */}
           <div className="flex items-center gap-1.5">
             {!isOnline && (
               <span className="inline-flex items-center gap-1 rounded-full bg-[#FB7185]/20 px-2.5 py-1 text-xs font-bold text-[#FB7185]">
@@ -335,6 +358,21 @@ export function App() {
                 Offline
               </span>
             )}
+            <label className="tap-target inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#131B3A]/85 px-2 py-1 text-xs font-bold text-[#C6D2F0]">
+              <Palette className="h-3.5 w-3.5 shrink-0 text-[#F5B942]" aria-hidden="true" />
+              <select
+                aria-label="Choose visual theme"
+                value={themeId}
+                onChange={(e) => setThemeId(e.target.value)}
+                className="bg-transparent text-xs font-bold text-[#F8FAFC] focus:outline-none"
+              >
+                {THEMES.map((t) => (
+                  <option key={t.id} value={t.id} className="bg-[#0B1026] text-[#F8FAFC]">
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </label>
             <button
               type="button"
               onClick={() => updateProfile({ easy_read: !profile.easy_read })}
@@ -401,6 +439,7 @@ export function App() {
               ageBand={profile.age_band}
               calmMode={profile.calm_mode}
               readToMe={profile.read_to_me}
+              themeId={themeId}
               onToggleReadToMe={() => updateProfile({ read_to_me: !profile.read_to_me })}
               onBackToLaunchpad={() => setScreen('launchpad')}
               onOpenStarMap={() => {

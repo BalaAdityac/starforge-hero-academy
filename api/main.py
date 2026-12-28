@@ -7,6 +7,7 @@ import pathlib
 import re
 import uuid
 from datetime import datetime, timezone
+from typing import Any
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -104,6 +105,91 @@ async def generate_tts(req: TTSRequest) -> Response:
         headers={
             "Cache-Control": "public, max-age=86400",
             "X-StarForge-Voice": voice_name,
+        },
+    )
+
+
+_IMAGE_PROXY_CACHE: dict[str, tuple[bytes, str]] = {}
+
+
+@app.get("/api/image-proxy")
+async def proxy_nasa_image(url: str) -> Response:
+    """Same-origin cached proxy strictly for public NASA archive images (fixes WebGL2 CORS)."""
+    import httpx
+
+    cleaned = url.strip()
+    if not cleaned.startswith("https://images-assets.nasa.gov/"):
+        raise HTTPException(status_code=400, detail="Only NASA archive image URLs are allowed")
+
+    cached = _IMAGE_PROXY_CACHE.get(cleaned)
+    if cached is not None:
+        raw, ctype = cached
+        return Response(
+            content=raw,
+            media_type=ctype,
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
+
+    try:
+        async with httpx.AsyncClient(timeout=8.0, follow_redirects=True) as client:
+            resp = await client.get(cleaned)
+            resp.raise_for_status()
+            ctype = resp.headers.get("content-type", "image/jpeg").split(";")[0].strip()
+            if not ctype.startswith("image/"):
+                raise HTTPException(status_code=502, detail="Upstream URL did not return an image")
+            raw = resp.content
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.info("Image proxy failed for %s: %s", cleaned, exc)
+        raise HTTPException(status_code=502, detail="Could not load NASA image") from exc
+
+    if len(_IMAGE_PROXY_CACHE) >= 40:
+        _IMAGE_PROXY_CACHE.pop(next(iter(_IMAGE_PROXY_CACHE)))
+    _IMAGE_PROXY_CACHE[cleaned] = (raw, ctype)
+    return Response(
+        content=raw,
+        media_type=ctype,
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
+@app.get("/api/pptx-themes")
+def get_pptx_themes() -> list[dict[str, str]]:
+    """Return theme-factory presentation themes supported for .pptx deck export."""
+    from pptx_export import list_pptx_themes
+
+    return list_pptx_themes()
+
+
+@app.post("/api/missions/export-pptx")
+async def export_mission_pptx(req: dict[str, Any]) -> Response:
+    """Export any mission (stored or offline-cached payload) as a real .pptx PowerPoint deck."""
+    from heroes import resolve_hero
+    from pptx_export import build_mission_pptx
+
+    mission = req.get("mission")
+    if not isinstance(mission, dict) or not mission.get("payload"):
+        raise HTTPException(status_code=400, detail="Valid mission payload is required")
+    theme_id = str(req.get("theme_id") or "midnight-galaxy")
+    hero = resolve_hero(str(mission.get("hero_id") or "iron-man"), mission.get("custom_hero"))
+    try:
+        pptx_bytes = await build_mission_pptx(
+            mission=mission,
+            hero_name=str(hero.get("name", "Hero Mentor")),
+            hero_title=str(hero.get("title", "Space Guide")),
+            theme_id=theme_id,
+        )
+    except Exception as exc:
+        logger.warning("PPTX export failed: %s", exc)
+        raise HTTPException(status_code=500, detail="Could not generate PPTX deck") from exc
+
+    safe_slug = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in str(mission.get("topic") or "mission").lower())[:32].strip("-") or "mission"
+    return Response(
+        content=pptx_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        headers={
+            "Content-Disposition": f'attachment; filename="starforge-{safe_slug}.pptx"',
         },
     )
 

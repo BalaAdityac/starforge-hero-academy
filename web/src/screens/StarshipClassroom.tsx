@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Download,
   MessageCircleQuestion,
   Monitor,
   Music,
@@ -30,8 +31,14 @@ import type {
 import { SpaceScene, type SpaceSceneProps } from '../components/SpaceScene'
 import { AskHeroDrawer } from '../components/AskHeroDrawer'
 import { ComicNotes } from '../components/ComicNotes'
-import { submitMission } from '../lib/api'
-import { speakAsHero, stopSpeaking } from '../lib/speech'
+import { exportMissionPptx, submitMission } from '../lib/api'
+import {
+  isSpeechCached,
+  preloadHeroSpeech,
+  speakAsHero,
+  stopSpeaking,
+  unlockAudio,
+} from '../lib/speech'
 import {
   isSfxEnabled,
   setSfxEnabled,
@@ -54,6 +61,7 @@ interface StarshipClassroomProps {
   ageBand: AgeBand
   calmMode: boolean
   readToMe: boolean
+  themeId: string
   onToggleReadToMe: () => void
   onBackToLaunchpad: () => void
   onOpenStarMap: () => void
@@ -70,6 +78,7 @@ export function StarshipClassroom({
   ageBand,
   calmMode,
   readToMe,
+  themeId,
   onToggleReadToMe,
   onBackToLaunchpad,
   onOpenStarMap,
@@ -84,6 +93,10 @@ export function StarshipClassroom({
   const [notesOpen, setNotesOpen] = useState(false)
   const [sfxOn, setSfxOn] = useState(() => isSfxEnabled())
   const [voiceSource, setVoiceSource] = useState<'neural' | 'browser' | null>(null)
+  const [voiceLoading, setVoiceLoading] = useState(false)
+  const [voiceReady, setVoiceReady] = useState(false)
+  const [exportingPptx, setExportingPptx] = useState(false)
+  const [pptxStatus, setPptxStatus] = useState<string | null>(null)
   const [wrongAttempts, setWrongAttempts] = useState<Record<string, number>>({})
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [feedback, setFeedback] = useState<{
@@ -148,23 +161,41 @@ export function StarshipClassroom({
     return () => ctx.revert()
   }, [checkpointOpen, calmMode])
 
-  // Play character-matched neural voiceover (edge-tts) whenever Read to Me is active
+  // Preload current and next scene neural voiceovers so pressing Play starts instantly
   const voiceId = hero.voice_key || hero.id
   useEffect(() => {
-    if (!activeScene) return
-    if (readToMe && isPlaying && !checkpointOpen && !askOpen) {
-      void speakAsHero(voiceId, `${activeScene.headline}. ${activeScene.narration_script}`, {
-        onStart: (src) => setVoiceSource(src),
-        onEnd: () => setVoiceSource(null),
-      })
-    } else if (!isPlaying || checkpointOpen || askOpen) {
-      stopSpeaking()
-      setVoiceSource(null)
+    if (!activeScene || !readToMe) {
+      setVoiceReady(false)
+      return
+    }
+    const currentText = `${activeScene.headline}. ${activeScene.narration_script}`
+    let alive = true
+    setVoiceReady(isSpeechCached(voiceId, currentText))
+    void preloadHeroSpeech(voiceId, currentText).then((url) => {
+      if (alive && url) setVoiceReady(true)
+    })
+    const nextScene = scenes[sceneIndex + 1]
+    if (nextScene) {
+      void preloadHeroSpeech(voiceId, `${nextScene.headline}. ${nextScene.narration_script}`)
     }
     return () => {
-      stopSpeaking()
+      alive = false
     }
-  }, [activeScene, voiceId, readToMe, isPlaying, checkpointOpen, askOpen])
+  }, [activeScene, scenes, sceneIndex, voiceId, readToMe])
+
+  // Stop narration when Read to Me is muted or modal drawers open
+  useEffect(() => {
+    if (!readToMe || checkpointOpen || askOpen) {
+      stopSpeaking()
+      setVoiceSource(null)
+      setVoiceLoading(false)
+    }
+  }, [readToMe, checkpointOpen, askOpen])
+
+  // Cleanup audio on unmount
+  useEffect(() => {
+    return () => stopSpeaking()
+  }, [])
 
   // Auto-pause at the end of scene to present checkpoint quiz or advance
   useEffect(() => {
@@ -175,6 +206,7 @@ export function StarshipClassroom({
       setIsPlaying(false)
       stopSpeaking()
       setVoiceSource(null)
+      setVoiceLoading(false)
       if (hasQuiz && !quizSolved) {
         sfxImpact()
         setCheckpointOpen(true)
@@ -193,9 +225,34 @@ export function StarshipClassroom({
     }
   }, [sceneIndex, hasQuiz, quizSolved])
 
+  const startSceneNarration = useCallback(() => {
+    if (!activeScene || !readToMe) return
+    unlockAudio()
+    const narration = `${activeScene.headline}. ${activeScene.narration_script}`
+    void speakAsHero(voiceId, narration, {
+      onLoading: () => setVoiceLoading(true),
+      onStart: (src) => {
+        setVoiceLoading(false)
+        setVoiceSource(src)
+      },
+      onEnd: () => {
+        setVoiceLoading(false)
+        setVoiceSource(null)
+        if (deck3dMode) {
+          setIsPlaying(false)
+          if (hasQuiz && !quizSolved) {
+            sfxImpact()
+            setCheckpointOpen(true)
+          }
+        }
+      },
+    })
+  }, [activeScene, readToMe, voiceId, deck3dMode, hasQuiz, quizSolved])
+
   const jumpToScene = useCallback((idx: number) => {
     stopSpeaking()
     setVoiceSource(null)
+    setVoiceLoading(false)
     sfxWhoosh()
     setSceneIndex(idx)
     setCheckpointOpen(false)
@@ -212,14 +269,32 @@ export function StarshipClassroom({
       playerRef.current?.pause()
       stopSpeaking()
       setVoiceSource(null)
+      setVoiceLoading(false)
       setIsPlaying(false)
     } else {
+      unlockAudio()
       sfxHeroSting(voiceId)
-      if (deck3dMode) {
-        setIsPlaying(true)
-      } else if (playerRef.current) {
+      setIsPlaying(true)
+      startSceneNarration()
+      if (!deck3dMode && playerRef.current) {
         playerRef.current.play()
       }
+    }
+  }
+
+  const handleExportPptx = async () => {
+    if (exportingPptx) return
+    setExportingPptx(true)
+    setPptxStatus(null)
+    try {
+      await exportMissionPptx(mission, themeId)
+      setPptxStatus('PPTX downloaded!')
+      window.setTimeout(() => setPptxStatus(null), 3000)
+    } catch {
+      setPptxStatus('Could not export PPTX offline — try again online.')
+      window.setTimeout(() => setPptxStatus(null), 4000)
+    } finally {
+      setExportingPptx(false)
     }
   }
 
@@ -516,6 +591,16 @@ export function StarshipClassroom({
           </button>
           <button
             type="button"
+            disabled={exportingPptx}
+            onClick={() => void handleExportPptx()}
+            title="Download mission as a themed PowerPoint (.pptx) deck with speaker notes"
+            className="tap-target inline-flex items-center gap-1.5 rounded-xl border border-[#C084FC]/50 bg-[#C084FC]/15 px-3 py-2 text-sm font-bold text-[#E9D5FF] transition hover:bg-[#C084FC]/25 disabled:opacity-50"
+          >
+            <Download className="h-4 w-4" />
+            {exportingPptx ? 'Building…' : 'PPTX'}
+          </button>
+          <button
+            type="button"
             onClick={onToggleReadToMe}
             aria-pressed={readToMe}
             className={`tap-target inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-bold transition ${
@@ -774,9 +859,18 @@ export function StarshipClassroom({
           </div>
         </div>
 
-        {/* Live voice pulse + keyboard shortcuts */}
+        {/* Live voice status + keyboard shortcuts */}
         <div className="mt-1 flex flex-wrap items-center justify-between gap-2 px-2 pb-1 text-xs text-[#C6D2F0]/80">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {readToMe && !isPlaying && !checkpointOpen && !askOpen && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/8 px-2.5 py-0.5 font-semibold text-[#C6D2F0]">
+                <span
+                  className={`h-2 w-2 rounded-full ${voiceReady ? 'bg-[#34D399]' : 'bg-[#F5B942] animate-pulse'}`}
+                  aria-hidden="true"
+                />
+                {voiceReady ? 'Voice ready (instant play)' : 'Buffering voice…'}
+              </span>
+            )}
             {readToMe && isPlaying && !checkpointOpen && !askOpen && (
               <span
                 aria-live="polite"
@@ -787,7 +881,19 @@ export function StarshipClassroom({
                   <span className="animate-voice-bar h-3 w-0.5 rounded-full bg-[#2DD4BF] [animation-delay:120ms]" />
                   <span className="animate-voice-bar h-2 w-0.5 rounded-full bg-[#2DD4BF] [animation-delay:240ms]" />
                 </span>
-                {voiceSource === 'neural' ? `${hero.name} Neural Voice` : 'Narrating…'}
+                {voiceLoading
+                  ? 'Connecting voice…'
+                  : voiceSource === 'neural'
+                    ? `${hero.name} Neural Voice`
+                    : `${hero.name} Browser Voice`}
+              </span>
+            )}
+            {pptxStatus && (
+              <span
+                role="status"
+                className="rounded-full bg-[#C084FC]/20 px-2.5 py-0.5 font-bold text-[#E9D5FF]"
+              >
+                {pptxStatus}
               </span>
             )}
           </div>

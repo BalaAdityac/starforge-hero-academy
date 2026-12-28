@@ -263,3 +263,32 @@ export async function fetchExplorerProgress(
     }
   }
 }
+
+export async function exportMissionPptx(
+  mission: MissionRecord,
+  themeId = 'midnight-galaxy'
+): Promise<void> {
+  const res = await fetch('/api/missions/export-pptx', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mission, theme_id: themeId }),
+  })
+  if (!res.ok) {
+    throw new Error(`PPTX export failed (HTTP ${res.status})`)
+  }
+  const blob = await res.blob()
+  const url = URL.createObjectURL(blob)
+  const slug =
+    mission.topic
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 32) || 'mission'
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `starforge-${slug}.pptx`
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}

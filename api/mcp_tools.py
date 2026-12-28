@@ -44,7 +44,7 @@ else:
         return round((max(0, correct_answers) / total_questions) * 100)
 
 
-# Curated authentic NASA image URLs (public domain fallback when offline/sandboxed).
+# Curated authentic NASA image URLs (all verified HTTP 200 image/jpeg public domain fallbacks).
 CURATED_NASA_FALLBACKS: dict[str, tuple[str, str]] = {
     "fractions": (
         "https://images-assets.nasa.gov/image/PIA17900/PIA17900~small.jpg",
@@ -55,11 +55,11 @@ CURATED_NASA_FALLBACKS: dict[str, tuple[str, str]] = {
         "A black hole is a region in space where gravity pulls so strongly that not even light can escape. In 2019, astronomers captured the first image of a black hole's shadow in galaxy M87.",
     ),
     "photosynthesis": (
-        "https://images-assets.nasa.gov/image/iss065e142758/iss065e142758~small.jpg",
+        "https://images-assets.nasa.gov/image/iss066e008110/iss066e008110~medium.jpg",
         "Plants use sunlight, water, and carbon dioxide to make sugar for energy and release oxygen. NASA even grows leafy greens aboard the International Space Station using LED light!",
     ),
     "ancient history": (
-        "https://images-assets.nasa.gov/image/iss067e197529/iss067e197529~small.jpg",
+        "https://images-assets.nasa.gov/image/iss032e009123/iss032e009123~medium.jpg",
         "From the Great Pyramids of Giza to ancient star charts, early civilizations studied the night sky to build calendars, navigate oceans, and time their harvests.",
     ),
     "solar system": (
@@ -67,11 +67,11 @@ CURATED_NASA_FALLBACKS: dict[str, tuple[str, str]] = {
         "Our solar system has eight planets orbiting the Sun, held in place by gravity. Rocky worlds like Earth and Mars orbit close in, while gas and ice giants swirl farther out.",
     ),
     "volcano": (
-        "https://images-assets.nasa.gov/image/PIA02979/PIA02979~small.jpg",
+        "https://images-assets.nasa.gov/image/calbuco-volcano-erupts-in-southern-chile_17069947000_o/calbuco-volcano-erupts-in-southern-chile_17069947000_o~small.jpg",
         "Volcanoes form when molten rock rises through openings in a planet's crust. Olympus Mons on Mars is the tallest volcano in our entire solar system!",
     ),
     "gravity": (
-        "https://images-assets.nasa.gov/image/iss068e039045/iss068e039045~small.jpg",
+        "https://images-assets.nasa.gov/image/PIA16622/PIA16622~small.jpg",
         "Gravity is the invisible pull between objects that have mass. It keeps our feet on Earth, holds the Moon in orbit, and shapes entire galaxies.",
     ),
 }
@@ -101,22 +101,38 @@ def _nasa_query_for_topic(topic: str) -> str:
     return topic
 
 
+async def _is_live_image_url(client: httpx.AsyncClient, href: str) -> bool:
+    try:
+        r = await client.head(href, timeout=3.5)
+        ct = r.headers.get("content-type", "")
+        return r.status_code == 200 and ct.startswith("image/")
+    except Exception:
+        return False
+
+
 async def fetch_nasa_image(topic: str) -> str:
-    """Fetch an authentic image URL from the NASA Image and Video Library API."""
+    """Fetch a verified HTTP 200 image URL from the NASA Image and Video Library API."""
     fallback_url, _ = _match_fallback(topic)
     query = _nasa_query_for_topic(topic)
     url = f"https://images-api.nasa.gov/search?q={quote(query)}&media_type=image&page_size=5"
     try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
+        async with httpx.AsyncClient(timeout=5.0, follow_redirects=True) as client:
             resp = await client.get(url)
             resp.raise_for_status()
             data = resp.json()
             items: list[dict[str, Any]] = data.get("collection", {}).get("items", [])
+            checked = 0
             for item in items:
                 for link in item.get("links", []):
                     href = link.get("href", "")
-                    if link.get("render") == "image" and href.startswith("https://"):
-                        return href
+                    if link.get("render") == "image" and href.startswith("https://images-assets.nasa.gov/"):
+                        checked += 1
+                        if await _is_live_image_url(client, href):
+                            return href
+                        if checked >= 3:
+                            break
+                if checked >= 3:
+                    break
     except Exception as exc:
         logger.info("NASA image lookup fell back for topic=%r: %s", topic, exc)
     return fallback_url

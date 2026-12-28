@@ -282,7 +282,11 @@ export const SpaceScene: React.FC<SpaceSceneProps> = ({
             >
               {!imageFailed && nasaImageUrl ? (
                 <img
-                  src={nasaImageUrl}
+                  src={
+                    nasaImageUrl.startsWith('https://images-assets.nasa.gov/')
+                      ? `/api/image-proxy?url=${encodeURIComponent(nasaImageUrl)}`
+                      : nasaImageUrl
+                  }
                   alt={`Space photography for ${scene.visual_keyword}`}
                   onError={onImageError}
                   style={{

@@ -427,8 +427,11 @@ export function Deck3DStage({
     }
     repaintRef.current = repaintSlides
 
-    // Optional NASA photo loaded asynchronously without blocking or tainting on CORS failure
+    // Optional NASA photo loaded via same-origin proxy to avoid CORS canvas taint
     if (nasaImageUrl) {
+      const proxied = nasaImageUrl.startsWith('https://images-assets.nasa.gov/')
+        ? `/api/image-proxy?url=${encodeURIComponent(nasaImageUrl)}`
+        : nasaImageUrl
       const img = new Image()
       img.crossOrigin = 'anonymous'
       img.onload = () => {
@@ -439,7 +442,7 @@ export function Deck3DStage({
       img.onerror = () => {
         nasaImg = null
       }
-      img.src = nasaImageUrl
+      img.src = proxied
     }
 
     // Camera rig state

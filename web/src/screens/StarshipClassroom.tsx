@@ -441,6 +441,11 @@ export function StarshipClassroom({
               Saved Offline
             </span>
           )}
+          {mission.source_pdf_name && (
+            <span className="rounded-full border border-[#FDE047]/40 bg-[#FDE047]/15 px-3 py-1.5 text-xs font-bold text-[#FDE047]">
+              📄 {mission.source_pdf_name}
+            </span>
+          )}
           <button
             type="button"
             onClick={() => setShortMode((prev) => !prev)}

@@ -92,6 +92,44 @@ export async function generateMission(params: {
   return record
 }
 
+export async function generateMissionFromPdf(params: {
+  file: File
+  explorer_id: string
+  callsign: string
+  age_band: AgeBand
+  hero_id: string
+  topic_hint?: string
+  custom_hero?: CustomHeroSpec | null
+}): Promise<MissionRecord> {
+  const form = new FormData()
+  form.append('file', params.file)
+  form.append('explorer_id', params.explorer_id)
+  form.append('callsign', params.callsign)
+  form.append('age_band', params.age_band)
+  form.append('hero_id', params.hero_id)
+  form.append('topic_hint', params.topic_hint || '')
+  if (params.custom_hero) {
+    form.append('custom_hero_json', JSON.stringify(params.custom_hero))
+  }
+  const res = await fetch('/api/missions/from-pdf', {
+    method: 'POST',
+    body: form,
+  })
+  if (!res.ok) {
+    let detail = `PDF mission failed (HTTP ${res.status})`
+    try {
+      const errBody = (await res.json()) as { detail?: string }
+      if (errBody.detail) detail = errBody.detail
+    } catch {
+      // Keep default detail
+    }
+    throw new Error(detail)
+  }
+  const record = (await res.json()) as MissionRecord
+  await cacheMissionOffline(record)
+  return record
+}
+
 export async function askHero(params: {
   mission_id: string
   question: string

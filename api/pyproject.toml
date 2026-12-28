@@ -12,6 +12,7 @@ dependencies = [
     "google-cloud-firestore>=2.19.0",
     "mcp>=1.2.0",
     "edge-tts>=7.4.3",
+    "pypdf>=7.4.2",
 ]
 
 [build-system]

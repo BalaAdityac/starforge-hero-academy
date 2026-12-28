@@ -650,3 +650,164 @@ async def answer_hero_question(
             f"{scene_context[:140] or 'every big discovery starts with tiny clues'}. Keep exploring!"
         )
     return ans, "curious", False, "starforge-demo"
+
+
+def _fallback_pdf_mission(
+    pdf_name: str,
+    pdf_text: str,
+    preview: str,
+    hero: dict[str, Any],
+    nasa_image_url: str,
+) -> MissionVideoPayload:
+    """Chunk real extracted PDF sentences into a 4-panel comic lesson when Gemini is unavailable."""
+    import re
+
+    clean_name = re.sub(r"\.pdf$", "", pdf_name, flags=re.IGNORECASE).replace("_", " ").replace("-", " ").strip() or "Your Study Scroll"
+    flat = re.sub(r"\[Page \d+\]\s*", "", pdf_text)
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", flat) if len(s.strip()) > 25]
+    if not sentences:
+        sentences = [preview or f"Key facts from {clean_name}."]
+
+    chunks = []
+    step = max(1, len(sentences) // 4)
+    for i in range(4):
+        piece = " ".join(sentences[i * step : (i + 1) * step + 1]).strip()
+        if not piece:
+            piece = sentences[min(i, len(sentences) - 1)]
+        chunks.append(piece[:220])
+
+    hero_name = hero["name"]
+    return MissionVideoPayload(
+        mission_title=f"Comic Issue: {clean_name} with {hero_name}",
+        hero_intro=f"{hero_name} scanned your PDF '{clean_name}'—let's turn every page into an action-packed comic lesson!",
+        source_fact_summary=preview or chunks[0],
+        nasa_image_url=nasa_image_url,
+        scenes=[
+            VideoScene(
+                scene_id=1,
+                duration_seconds=11,
+                headline="Origin Issue: Big Idea!",
+                narration_script=f"{hero_name} here! First key idea from your notes: {chunks[0]}",
+                caption_text=chunks[0],
+                hero_emotion="excited",
+                visual_keyword="opening dossier",
+                checkpoint_question="",
+                option_a="",
+                option_b="",
+                correct_option="",
+            ),
+            VideoScene(
+                scene_id=2,
+                duration_seconds=13,
+                headline="Power Clues Inside!",
+                narration_script=f"Zoom in on the next discovery from your PDF: {chunks[1]}",
+                caption_text=chunks[1],
+                hero_emotion="curious",
+                visual_keyword="study notes clue",
+                checkpoint_question="Which habit helps you lock in facts from a study PDF?",
+                option_a="Turning each idea into a short comic takeaway",
+                option_b="Skipping straight past every page",
+                correct_option="A",
+            ),
+            VideoScene(
+                scene_id=3,
+                duration_seconds=12,
+                headline="Action Breakdown!",
+                narration_script=f"Here is the next piece of the puzzle: {chunks[2]}",
+                caption_text=chunks[2],
+                hero_emotion="thinking",
+                visual_keyword="comic blueprint",
+                checkpoint_question="",
+                option_a="",
+                option_b="",
+                correct_option="",
+            ),
+            VideoScene(
+                scene_id=4,
+                duration_seconds=13,
+                headline="Final Panel Mastery!",
+                narration_script=f"Final panel recap from {clean_name}: {chunks[3]} Great work, explorer!",
+                caption_text=chunks[3],
+                hero_emotion="proud",
+                visual_keyword="mission victory",
+                checkpoint_question="What should you do right after finishing this comic mission?",
+                option_a="Read the printable Comic Notes & explain one fact aloud",
+                option_b="Close your eyes and forget everything",
+                correct_option="A",
+            ),
+        ],
+    )
+
+
+async def generate_pdf_mission_payload(
+    pdf_name: str,
+    pdf_text: str,
+    preview: str,
+    topic_hint: str,
+    hero_id: str,
+    age_band: str,
+    nasa_image_url: str,
+    custom_hero: dict[str, Any] | None = None,
+) -> tuple[MissionVideoPayload, str]:
+    """Turn an uploaded study PDF into a Marvel comic-book styled MissionVideoPayload."""
+    from heroes import resolve_hero
+
+    hero = resolve_hero(hero_id, custom_hero)
+    if is_unsafe_prompt(f"{pdf_name} {topic_hint}"):
+        return (
+            _build_safe_redirect_mission(hero, nasa_image_url, preview),
+            "safety-guard",
+        )
+
+    client = _get_genai_client()
+    if client is not None:
+        try:
+            from google.genai import types  # type: ignore[import-not-found]
+
+            model_name = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+            system_instruction = (
+                f"{hero['persona_prompt']}\n"
+                f"{KID_SAFETY_SYSTEM_RULES}\n"
+                f"{AGE_BAND_STYLE.get(age_band, AGE_BAND_STYLE['9-12'])}\n"
+                "You are transforming a student's uploaded PDF study sheet into an electrifying, "
+                "Marvel motion-comic style 4 to 5 scene interactive lesson! "
+                "Use ONLY facts grounded in the provided PDF text (plus kid-friendly analogies to explain them). "
+                "Give each scene a punchy comic-book headline (3-5 words), vibrant spoken narration in the hero's exact voice, "
+                "a crisp 1-2 sentence comic speech-box caption for printable Comic Study Notes, "
+                "and include at least 2 checkpoint quizzes (e.g., scene 2 and scene 4) testing REAL facts directly from the PDF! "
+                "For non-quiz scenes, leave checkpoint_question, option_a, option_b, and correct_option as empty strings. "
+                "Set source_fact_summary to a crisp 2-sentence master takeaway summarizing the whole PDF."
+            )
+            focus_line = f"Student focus request: {topic_hint}\n" if topic_hint.strip() else ""
+            prompt = (
+                f"PDF Filename: {pdf_name}\n"
+                f"{focus_line}"
+                f"Age band: {age_band}\n"
+                f"Use this exact nasa_image_url: {nasa_image_url}\n\n"
+                f"=== UPLOADED PDF TEXT ===\n{pdf_text[:10000]}"
+            )
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_instruction,
+                    response_mime_type="application/json",
+                    response_schema=MissionVideoPayload,
+                    max_output_tokens=2400,
+                    temperature=0.65,
+                ),
+            )
+            parsed = getattr(response, "parsed", None)
+            if isinstance(parsed, MissionVideoPayload) and len(parsed.scenes) >= 2:
+                parsed.nasa_image_url = nasa_image_url
+                if not parsed.source_fact_summary.strip():
+                    parsed.source_fact_summary = preview
+                return parsed, "gemini"
+            logger.warning("Gemini PDF response.parsed was None or incomplete; using fallback.")
+        except Exception as exc:
+            logger.warning("Gemini PDF generation failed for %r: %s", pdf_name, exc)
+
+    return (
+        _fallback_pdf_mission(pdf_name, pdf_text, preview, hero, nasa_image_url),
+        "starforge-pdf-fallback",
+    )

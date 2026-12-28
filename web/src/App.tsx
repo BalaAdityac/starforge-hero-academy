@@ -18,7 +18,12 @@ import {
   saveCustomHero,
   saveExplorerProfile,
 } from './lib/db'
-import { fetchExplorerProgress, fetchHeroes, generateMission } from './lib/api'
+import {
+  fetchExplorerProgress,
+  fetchHeroes,
+  generateMission,
+  generateMissionFromPdf,
+} from './lib/api'
 import { Launchpad } from './screens/Launchpad'
 import { ReloadPrompt } from './components/ReloadPrompt'
 
@@ -157,6 +162,47 @@ export function App() {
         isOnline
           ? 'Could not launch that mission right now. Please try again in a moment!'
           : 'You are offline—open your Star Map to replay any saved mission without Wi-Fi!'
+      )
+    } finally {
+      setLaunching(false)
+    }
+  }
+
+  const handleLaunchPdfMission = async (file: File, topicHint: string) => {
+    setLaunching(true)
+    setErrorMessage(null)
+    const selectedHero = heroes.find((h) => h.id === profile.preferred_hero_id)
+    const customHeroSpec = selectedHero?.is_custom
+      ? {
+          id: selectedHero.id,
+          name: selectedHero.name,
+          title: selectedHero.title,
+          tagline: selectedHero.tagline,
+          accent_color: selectedHero.accent_color,
+          secondary_color: selectedHero.secondary_color,
+          badge_emoji: selectedHero.badge_emoji,
+          teaching_style: selectedHero.sample_style,
+          voice_key: selectedHero.voice_key || 'iron-man',
+        }
+      : null
+    try {
+      const mission = await generateMissionFromPdf({
+        file,
+        explorer_id: profile.explorer_id,
+        callsign: profile.callsign.trim() || 'Comet-47',
+        age_band: profile.age_band,
+        hero_id: profile.preferred_hero_id,
+        topic_hint: topicHint,
+        custom_hero: customHeroSpec,
+      })
+      setActiveMission(mission)
+      setScreen('classroom')
+      void refreshVaultAndProgress()
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : 'Could not read that PDF right now. Please try a text-based PDF under 10 MB.'
       )
     } finally {
       setLaunching(false)
@@ -305,6 +351,7 @@ export function App() {
             errorMessage={errorMessage}
             onUpdateProfile={updateProfile}
             onLaunchMission={(topic) => void handleLaunchMission(topic)}
+            onLaunchPdfMission={(file, hint) => void handleLaunchPdfMission(file, hint)}
             onAddCustomHero={handleAddCustomHero}
             onDeleteCustomHero={handleDeleteCustomHero}
           />

@@ -1,20 +1,27 @@
 from __future__ import annotations
 
+import json
 import logging
 import os
 import pathlib
+import re
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from heroes import compute_badges, get_hero, list_public_heroes
-from lesson_generator import answer_hero_question, generate_mission_payload
+from lesson_generator import (
+    answer_hero_question,
+    generate_mission_payload,
+    generate_pdf_mission_payload,
+)
 from mcp_tools import award_mission_xp, calculate_mission_score, prefetch_mission_context
+from pdf_reader import PDFExtractionError, extract_pdf_text
 from schemas import (
     AskHeroRequest,
     AskHeroResponse,
@@ -145,6 +152,93 @@ async def create_mission(req: GenerateMissionRequest) -> MissionRecord:
         explorer_id=req.explorer_id,
         callsign=req.callsign.strip() or "Comet-47",
         age_band=req.age_band,
+        xp_delta=0,
+        completed_delta=0,
+        badge_ids=[],
+    )
+    return record
+
+
+@app.post("/api/missions/from-pdf", response_model=MissionRecord)
+async def create_mission_from_pdf(
+    file: UploadFile = File(...),
+    explorer_id: str = Form(...),
+    callsign: str = Form("Comet-47"),
+    age_band: str = Form("9-12"),
+    hero_id: str = Form("iron-man"),
+    topic_hint: str = Form(""),
+    custom_hero_json: str = Form(""),
+) -> MissionRecord:
+    """Extract text from an uploaded PDF (never saved raw) and build a Marvel comic lesson."""
+    from heroes import resolve_hero
+
+    filename = (file.filename or "study-notes.pdf").strip()[:120]
+    raw_bytes = await file.read()
+    try:
+        pdf_text, total_pages, preview = extract_pdf_text(raw_bytes, filename=filename)
+    except PDFExtractionError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    custom_hero_dict = None
+    custom_hero_model = None
+    if custom_hero_json.strip():
+        try:
+            from schemas import CustomHeroSpec
+
+            parsed_ch = json.loads(custom_hero_json)
+            custom_hero_model = CustomHeroSpec(**parsed_ch)
+            custom_hero_dict = custom_hero_model.model_dump()
+        except Exception:
+            custom_hero_dict = None
+            custom_hero_model = None
+
+    safe_age = age_band if age_band in {"6-8", "9-12", "13+"} else "9-12"
+    hero = resolve_hero(hero_id, custom_hero_dict)
+
+    # Derive a clean topic label for NASA image search & Star Map display
+    clean_file_label = re.sub(r"\.pdf$", "", filename, flags=re.IGNORECASE).replace("_", " ").replace("-", " ").strip()
+    derived_topic = (topic_hint.strip() or clean_file_label or "PDF Study Mission")[:80]
+
+    context = await prefetch_mission_context(derived_topic)
+    payload, ai_source = await generate_pdf_mission_payload(
+        pdf_name=filename,
+        pdf_text=pdf_text,
+        preview=preview,
+        topic_hint=topic_hint,
+        hero_id=hero["id"],
+        age_band=safe_age,
+        nasa_image_url=context["nasa_image_url"],
+        custom_hero=custom_hero_dict,
+    )
+
+    quiz_scenes = [s for s in payload.scenes if s.checkpoint_question and s.correct_option in {"A", "B"}]
+    mission_id = str(uuid.uuid4())
+    record = MissionRecord(
+        mission_id=mission_id,
+        explorer_id=explorer_id,
+        hero_id=hero["id"],
+        topic=derived_topic,
+        age_band=safe_age,
+        nasa_image_url=payload.nasa_image_url,
+        source_fact_summary=payload.source_fact_summary,
+        payload=payload,
+        custom_hero=custom_hero_model,
+        source_pdf_name=filename,
+        source_pdf_pages=total_pages,
+        score=0,
+        correct_answers=0,
+        total_questions=len(quiz_scenes),
+        xp_awarded=0,
+        completed=False,
+        ai_source=ai_source,
+        created_at=datetime.now(timezone.utc).isoformat(),
+    )
+    store.save_mission(record.model_dump())
+
+    store.upsert_explorer(
+        explorer_id=explorer_id,
+        callsign=callsign.strip() or "Comet-47",
+        age_band=safe_age,
         xp_delta=0,
         completed_delta=0,
         badge_ids=[],

@@ -79,6 +79,12 @@ export function ComicNotes({
               Starring Explorer <strong>{callsign}</strong> &amp; {hero.name} ({hero.title}) · Topic:{' '}
               {mission.topic}
             </p>
+            {mission.source_pdf_name && (
+              <div className="mt-2 inline-flex items-center gap-1.5 border-2 border-[#050814] bg-[#FFFDF4] px-2.5 py-0.5 text-xs font-black text-[#050814]">
+                📄 From PDF: {mission.source_pdf_name}
+                {mission.source_pdf_pages ? ` (${mission.source_pdf_pages}p)` : ''}
+              </div>
+            )}
           </div>
 
           <div className="flex items-center gap-2">

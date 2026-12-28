@@ -104,6 +104,8 @@ class MissionRecord(BaseModel):
     source_fact_summary: str
     payload: MissionVideoPayload
     custom_hero: CustomHeroSpec | None = None
+    source_pdf_name: str = ""
+    source_pdf_pages: int = 0
     score: int = 0
     correct_answers: int = 0
     total_questions: int = 0

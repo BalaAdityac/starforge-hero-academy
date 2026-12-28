@@ -62,6 +62,8 @@ export interface MissionRecord {
   source_fact_summary: string
   payload: MissionVideoPayload
   custom_hero?: CustomHeroSpec | null
+  source_pdf_name?: string
+  source_pdf_pages?: number
   score: number
   correct_answers: number
   total_questions: number

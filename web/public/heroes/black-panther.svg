@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Black Panther comic portrait">
+  <defs>
+    <radialGradient id="bp-bg" cx="50%" cy="40%" r="72%">
+      <stop offset="0%" stop-color="#a855f7" stop-opacity="0.8"/>
+      <stop offset="50%" stop-color="#3b0764"/>
+      <stop offset="100%" stop-color="#050814"/>
+    </radialGradient>
+    <pattern id="bp-dots" width="12" height="12" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r="2.1" fill="#000000" fill-opacity="0.32"/>
+    </pattern>
+    <filter id="bp-glow">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="400" height="400" fill="url(#bp-bg)"/>
+  <rect width="400" height="400" fill="url(#bp-dots)"/>
+  <!-- Kinetic pulse lines -->
+  <g stroke="#d8b4fe" stroke-opacity="0.32" stroke-width="5">
+    <line x1="200" y1="185" x2="18" y2="26"/><line x1="200" y1="185" x2="112" y2="-10"/>
+    <line x1="200" y1="185" x2="288" y2="-10"/><line x1="200" y1="185" x2="386" y2="26"/>
+  </g>
+  <!-- Vibranium Armored Shoulders -->
+  <path d="M22 410 L58 286 Q200 248 342 286 L378 410 Z" fill="#111827" stroke="#050814" stroke-width="8"/>
+  <!-- Silver Geometric Energy Lines -->
+  <path d="M110 282 L162 346 M290 282 L238 346 M200 302 L200 400" stroke="#94a3b8" stroke-width="4" opacity="0.8"/>
+  <!-- Iconic Claw Tooth Necklace -->
+  <path d="M118 282 Q200 338 282 282" fill="none" stroke="#a855f7" stroke-width="6" filter="url(#bp-glow)"/>
+  <g fill="#f8fafc" stroke="#050814" stroke-width="3.5" stroke-linejoin="round">
+    <polygon points="146,294 136,328 158,302"/><polygon points="172,306 168,342 186,310"/>
+    <polygon points="200,310 200,350 212,312"/><polygon points="228,306 232,342 214,310"/>
+    <polygon points="254,294 264,328 242,302"/>
+  </g>
+  <!-- Panther Mask Ears -->
+  <polygon points="134,116 116,44 176,82" fill="#0f172a" stroke="#050814" stroke-width="7" stroke-linejoin="round"/>
+  <polygon points="266,116 284,44 224,82" fill="#0f172a" stroke="#050814" stroke-width="7" stroke-linejoin="round"/>
+  <!-- Sleek Adult Feline Mask -->
+  <path d="M200 66 L262 106 L272 192 L236 254 L200 268 L164 254 L128 192 L138 106 Z" fill="#111827" stroke="#050814" stroke-width="8" stroke-linejoin="round"/>
+  <!-- Silver trim contours -->
+  <path d="M200 72 L200 260 M144 128 L186 154 M256 128 L214 154 M160 220 L200 242 L240 220" fill="none" stroke="#c084fc" stroke-width="3" opacity="0.65"/>
+  <!-- Glowing White Slit Eyes -->
+  <g filter="url(#bp-glow)">
+    <polygon points="148,154 192,166 184,180 150,170" fill="#f8fafc" stroke="#050814" stroke-width="3"/>
+    <polygon points="252,154 208,166 216,180 250,170" fill="#f8fafc" stroke="#050814" stroke-width="3"/>
+  </g>
+  <rect x="8" y="8" width="384" height="384" fill="none" stroke="#050814" stroke-width="14"/>
+</svg>

@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Iron Man comic portrait">
+  <defs>
+    <radialGradient id="im-bg" cx="50%" cy="42%" r="68%">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.9"/>
+      <stop offset="48%" stop-color="#991b1b"/>
+      <stop offset="100%" stop-color="#0b0f24"/>
+    </radialGradient>
+    <linearGradient id="im-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="45%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+    <linearGradient id="im-red" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ef4444"/>
+      <stop offset="55%" stop-color="#b91c1c"/>
+      <stop offset="100%" stop-color="#7f1d1d"/>
+    </linearGradient>
+    <pattern id="im-dots" width="12" height="12" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r="2.1" fill="#050814" fill-opacity="0.24"/>
+    </pattern>
+    <filter id="im-glow">
+      <feGaussianBlur stdDeviation="5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="400" height="400" fill="url(#im-bg)"/>
+  <rect width="400" height="400" fill="url(#im-dots)"/>
+  <!-- Radiating comic speed lines -->
+  <g stroke="#fde047" stroke-opacity="0.28" stroke-width="5" stroke-linecap="round">
+    <line x1="200" y1="185" x2="10" y2="20"/><line x1="200" y1="185" x2="90" y2="-10"/>
+    <line x1="200" y1="185" x2="310" y2="-10"/><line x1="200" y1="185" x2="395" y2="30"/>
+    <line x1="200" y1="185" x2="-10" y2="170"/><line x1="200" y1="185" x2="410" y2="165"/>
+    <line x1="200" y1="185" x2="10" y2="320"/><line x1="200" y1="185" x2="390" y2="315"/>
+  </g>
+  <!-- Armored shoulders & chest -->
+  <path d="M22 410 L58 292 Q125 256 200 256 Q275 256 342 292 L378 410 Z" fill="url(#im-red)" stroke="#050814" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M58 292 L126 270 L144 332 L78 352 Z" fill="url(#im-gold)" stroke="#050814" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M342 292 L274 270 L256 332 L322 352 Z" fill="url(#im-gold)" stroke="#050814" stroke-width="6" stroke-linejoin="round"/>
+  <!-- Neck collar -->
+  <path d="M150 254 L200 278 L250 254 L238 228 L162 228 Z" fill="#1e293b" stroke="#050814" stroke-width="6"/>
+  <!-- Arc reactor triangle -->
+  <g filter="url(#im-glow)">
+    <polygon points="200,362 162,298 238,298" fill="#0f172a" stroke="#050814" stroke-width="6"/>
+    <polygon points="200,350 174,306 226,306" fill="#38bdf8"/>
+    <polygon points="200,338 186,312 214,312" fill="#e0f2fe"/>
+  </g>
+  <!-- Adult Angular Helmet -->
+  <path d="M200 54 L254 68 L280 120 L276 196 L248 250 L200 266 L152 250 L124 196 L120 120 L146 68 Z" fill="url(#im-red)" stroke="#050814" stroke-width="8" stroke-linejoin="round"/>
+  <!-- Gold Faceplate -->
+  <path d="M152 94 L182 102 L182 72 L218 72 L218 102 L248 94 L258 158 L242 226 L200 252 L158 226 L142 158 Z" fill="url(#im-gold)" stroke="#050814" stroke-width="6" stroke-linejoin="round"/>
+  <!-- Inked brow crease & jawline -->
+  <path d="M148 136 L192 154 L208 154 L252 136" fill="none" stroke="#050814" stroke-width="6" stroke-linecap="round"/>
+  <path d="M168 206 L186 218 L214 218 L232 206" fill="none" stroke="#050814" stroke-width="5" stroke-linecap="round"/>
+  <path d="M174 226 L200 236 L226 226" fill="none" stroke="#78350f" stroke-width="4" stroke-linecap="round"/>
+  <!-- Glowing Eye Slits -->
+  <g filter="url(#im-glow)">
+    <polygon points="156,158 192,162 188,176 158,171" fill="#e0f2fe" stroke="#050814" stroke-width="4"/>
+    <polygon points="244,158 208,162 212,176 242,171" fill="#e0f2fe" stroke="#050814" stroke-width="4"/>
+  </g>
+  <!-- Dramatic Rim Highlights -->
+  <path d="M142 96 L132 138" stroke="#fef08a" stroke-width="4" stroke-linecap="round" opacity="0.8"/>
+  <path d="M176 80 L210 80" stroke="#fef9c3" stroke-width="4" stroke-linecap="round" opacity="0.7"/>
+  <rect x="8" y="8" width="384" height="384" fill="none" stroke="#050814" stroke-width="14"/>
+</svg>

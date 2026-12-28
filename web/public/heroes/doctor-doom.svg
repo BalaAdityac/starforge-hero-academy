@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Doctor Doom comic portrait">
+  <defs>
+    <radialGradient id="dd-bg" cx="50%" cy="40%" r="72%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.8"/>
+      <stop offset="52%" stop-color="#064e3b"/>
+      <stop offset="100%" stop-color="#04070d"/>
+    </radialGradient>
+    <linearGradient id="dd-steel" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e2e8f0"/>
+      <stop offset="48%" stop-color="#94a3b8"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+    <linearGradient id="dd-cloak" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#15803d"/>
+      <stop offset="60%" stop-color="#14532d"/>
+      <stop offset="100%" stop-color="#052e16"/>
+    </linearGradient>
+    <pattern id="dd-dots" width="12" height="12" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r="2.2" fill="#000000" fill-opacity="0.32"/>
+    </pattern>
+    <filter id="dd-glow">
+      <feGaussianBlur stdDeviation="5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="400" height="400" fill="url(#dd-bg)"/>
+  <rect width="400" height="400" fill="url(#dd-dots)"/>
+  <!-- Emerald mystic aura rays -->
+  <g stroke="#34d399" stroke-opacity="0.26" stroke-width="5">
+    <line x1="200" y1="180" x2="12" y2="28"/><line x1="200" y1="180" x2="120" y2="-8"/>
+    <line x1="200" y1="180" x2="280" y2="-8"/><line x1="200" y1="180" x2="392" y2="30"/>
+    <line x1="200" y1="180" x2="-10" y2="200"/><line x1="200" y1="180" x2="410" y2="200"/>
+  </g>
+  <!-- Armored chest & green tunic -->
+  <path d="M24 410 L54 274 Q200 240 346 274 L376 410 Z" fill="url(#dd-cloak)" stroke="#050814" stroke-width="8"/>
+  <path d="M126 266 L274 266 L262 410 L138 410 Z" fill="url(#dd-steel)" stroke="#050814" stroke-width="6"/>
+  <!-- Deep emerald hood outer silhouette -->
+  <path d="M84 316 Q72 90 200 34 Q328 90 316 316 L268 272 Q264 114 200 84 Q136 114 132 272 Z" fill="url(#dd-cloak)" stroke="#050814" stroke-width="8" stroke-linejoin="round"/>
+  <!-- Inner hood shadow -->
+  <path d="M124 272 Q122 92 200 76 Q278 92 276 272 Z" fill="#030712" stroke="#050814" stroke-width="6"/>
+  <!-- Riveted Steel Iron Mask -->
+  <path d="M148 118 L200 100 L252 118 L258 198 L234 252 L200 264 L166 252 L142 198 Z" fill="url(#dd-steel)" stroke="#050814" stroke-width="7" stroke-linejoin="round"/>
+  <!-- Brow plate rivets -->
+  <g fill="#0f172a">
+    <circle cx="160" cy="128" r="3.5"/><circle cx="200" cy="116" r="3.5"/><circle cx="240" cy="128" r="3.5"/>
+    <circle cx="156" cy="214" r="3.5"/><circle cx="244" cy="214" r="3.5"/>
+  </g>
+  <!-- Fierce glowing green eyes in deep slits -->
+  <g filter="url(#dd-glow)">
+    <polygon points="154,158 192,166 186,178 156,174" fill="#020617"/>
+    <polygon points="246,158 208,166 214,178 244,174" fill="#020617"/>
+    <ellipse cx="174" cy="169" rx="9" ry="4" fill="#4ade80"/>
+    <ellipse cx="226" cy="169" rx="9" ry="4" fill="#4ade80"/>
+  </g>
+  <!-- Steel mouth grill -->
+  <path d="M168 206 L232 206 L224 242 L176 242 Z" fill="#1e293b" stroke="#050814" stroke-width="5"/>
+  <g stroke="#94a3b8" stroke-width="3">
+    <line x1="180" y1="208" x2="180" y2="240"/><line x1="192" y1="208" x2="192" y2="240"/>
+    <line x1="200" y1="208" x2="200" y2="240"/><line x1="208" y1="208" x2="208" y2="240"/>
+    <line x1="220" y1="208" x2="220" y2="240"/>
+  </g>
+  <!-- Gold Cloak Medallions & Chain -->
+  <path d="M128 292 Q200 326 272 292" fill="none" stroke="#eab308" stroke-width="10" stroke-dasharray="14 8"/>
+  <circle cx="118" cy="292" r="24" fill="#eab308" stroke="#050814" stroke-width="6"/>
+  <circle cx="282" cy="292" r="24" fill="#eab308" stroke="#050814" stroke-width="6"/>
+  <circle cx="118" cy="292" r="10" fill="#a16207"/>
+  <circle cx="282" cy="292" r="10" fill="#a16207"/>
+  <rect x="8" y="8" width="384" height="384" fill="none" stroke="#050814" stroke-width="14"/>
+</svg>

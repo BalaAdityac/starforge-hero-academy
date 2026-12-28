@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Thor comic portrait">
+  <defs>
+    <radialGradient id="th-bg" cx="50%" cy="38%" r="70%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.85"/>
+      <stop offset="50%" stop-color="#1e3a8a"/>
+      <stop offset="100%" stop-color="#050814"/>
+    </radialGradient>
+    <linearGradient id="th-steel" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e2e8f0"/>
+      <stop offset="55%" stop-color="#64748b"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <pattern id="th-dots" width="12" height="12" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r="2.1" fill="#050814" fill-opacity="0.26"/>
+    </pattern>
+    <filter id="th-glow">
+      <feGaussianBlur stdDeviation="4.5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="400" height="400" fill="url(#th-bg)"/>
+  <rect width="400" height="400" fill="url(#th-dots)"/>
+  <!-- Lightning Bolts -->
+  <g filter="url(#th-glow)" fill="none" stroke="#bae6fd" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="62,0 88,68 58,92 106,162 84,186" stroke-width="6"/>
+    <polyline points="342,10 308,78 336,104 294,174" stroke-width="6"/>
+    <polyline points="18,220 72,248 56,280" stroke-width="4" opacity="0.8"/>
+    <polyline points="382,210 328,244 344,282" stroke-width="4" opacity="0.8"/>
+  </g>
+  <!-- Flowing Crimson Cape -->
+  <path d="M16 410 L46 250 L354 250 L384 410 Z" fill="#b91c1c" stroke="#050814" stroke-width="7"/>
+  <!-- Armored Torso -->
+  <path d="M62 410 L82 288 Q200 250 318 288 L338 410 Z" fill="#1e293b" stroke="#050814" stroke-width="7"/>
+  <!-- Classic 6 Silver Chest Discs -->
+  <g fill="url(#th-steel)" stroke="#050814" stroke-width="5">
+    <circle cx="148" cy="306" r="24"/><circle cx="252" cy="306" r="24"/>
+    <circle cx="148" cy="364" r="22"/><circle cx="252" cy="364" r="22"/>
+  </g>
+  <g fill="#7dd3fc" filter="url(#th-glow)">
+    <circle cx="148" cy="306" r="10"/><circle cx="252" cy="306" r="10"/>
+  </g>
+  <!-- Flowing Blonde Hero Hair Back -->
+  <path d="M126 116 L108 242 L152 252 L248 252 L292 242 L274 116 Z" fill="#d97706" stroke="#050814" stroke-width="7" stroke-linejoin="round"/>
+  <!-- Adult Face & Strong Jaw -->
+  <path d="M148 118 Q200 96 252 118 L254 196 L228 248 L200 262 L172 248 L146 196 Z" fill="#f1c29b" stroke="#050814" stroke-width="6"/>
+  <!-- Blonde Beard -->
+  <path d="M148 190 L166 206 L186 202 L200 212 L214 202 L234 206 L252 190 L248 232 L200 264 L152 232 Z" fill="#f59e0b" stroke="#050814" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M174 222 L226 222" stroke="#050814" stroke-width="4" stroke-linecap="round"/>
+  <!-- Fierce Glowing Storm Eyes -->
+  <g filter="url(#th-glow)">
+    <polygon points="164,158 190,164 186,174 166,170" fill="#e0f2fe" stroke="#050814" stroke-width="3.5"/>
+    <polygon points="236,158 210,164 214,174 234,170" fill="#e0f2fe" stroke="#050814" stroke-width="3.5"/>
+  </g>
+  <path d="M160 150 L192 158 M240 150 L208 158" stroke="#92400e" stroke-width="6" stroke-linecap="round"/>
+  <!-- Winged Asgardian Helmet -->
+  <path d="M138 134 Q142 66 200 66 Q258 66 262 134 L240 128 L200 112 L160 128 Z" fill="url(#th-steel)" stroke="#050814" stroke-width="7" stroke-linejoin="round"/>
+  <!-- Helmet Wings -->
+  <path d="M140 122 L86 72 L106 106 L82 110 L118 136 L142 134 Z" fill="#f8fafc" stroke="#050814" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M260 122 L314 72 L294 106 L318 110 L282 136 L258 134 Z" fill="#f8fafc" stroke="#050814" stroke-width="6" stroke-linejoin="round"/>
+  <!-- Uru Hammer peeking at shoulder -->
+  <g transform="translate(292,272) rotate(18)">
+    <rect x="-8" y="20" width="16" height="86" fill="#78350f" stroke="#050814" stroke-width="5"/>
+    <rect x="-42" y="-30" width="84" height="52" rx="6" fill="url(#th-steel)" stroke="#050814" stroke-width="6"/>
+  </g>
+  <rect x="8" y="8" width="384" height="384" fill="none" stroke="#050814" stroke-width="14"/>
+</svg>

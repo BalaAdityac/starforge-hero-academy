@@ -2,13 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Player, type PlayerRef } from '@remotion/player'
 import {
   ArrowLeft,
+  BookText,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   MessageCircleQuestion,
+  Monitor,
   Pause,
   Play,
   RotateCcw,
+  Smartphone,
   Sparkles,
   Trophy,
   Volume2,
@@ -23,6 +26,7 @@ import type {
 } from '../types'
 import { SpaceScene, type SpaceSceneProps } from '../components/SpaceScene'
 import { AskHeroDrawer } from '../components/AskHeroDrawer'
+import { ComicNotes } from '../components/ComicNotes'
 import { submitMission } from '../lib/api'
 import { speakText, stopSpeaking } from '../lib/speech'
 
@@ -60,6 +64,8 @@ export function StarshipClassroom({
   const [isPlaying, setIsPlaying] = useState(false)
   const [checkpointOpen, setCheckpointOpen] = useState(false)
   const [askOpen, setAskOpen] = useState(false)
+  const [shortMode, setShortMode] = useState(false)
+  const [notesOpen, setNotesOpen] = useState(false)
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [feedback, setFeedback] = useState<{
     correct: boolean
@@ -162,7 +168,7 @@ export function StarshipClassroom({
   // Accessible keyboard controls (ignored when typing inside inputs/dialogs)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (askOpen || completion) return
+      if (askOpen || notesOpen || completion) return
       const tag = (e.target as HTMLElement | null)?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
       if (e.code === 'Space' && !checkpointOpen) {
@@ -237,8 +243,9 @@ export function StarshipClassroom({
       calmMode,
       imageFailed,
       onImageError: () => setImageFailed(true),
+      shortMode,
     }),
-    [activeScene, mission.payload.mission_title, mission.nasa_image_url, hero, calmMode, imageFailed]
+    [activeScene, mission.payload.mission_title, mission.nasa_image_url, hero, calmMode, imageFailed, shortMode]
   )
 
   const totalQuestions = scenes.filter(
@@ -253,19 +260,19 @@ export function StarshipClassroom({
 
   if (completion) {
     return (
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 pb-8">
-        <section className="deck-card star-backdrop animate-burst rounded-3xl p-6 text-center sm:p-10">
-          <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-[#F5B942]/20 text-[#F5B942]">
-            <Trophy className="h-11 w-11" />
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 pb-10">
+        <section className="no-print deck-card star-backdrop animate-burst rounded-3xl p-6 text-center sm:p-8">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-[#F5B942]/20 text-[#F5B942]">
+            <Trophy className="h-9 w-9" />
           </div>
-          <h1 className="font-display mt-4 text-3xl font-bold text-[#F8FAFC] sm:text-4xl">
+          <h1 className="font-comic mt-3 text-4xl tracking-wide text-[#F8FAFC] sm:text-5xl">
             Mission Complete, {callsign}!
           </h1>
-          <p className="mt-2 text-base text-[#C6D2F0]">
-            {hero.name} saved <strong className="text-[#F8FAFC]">{mission.payload.mission_title}</strong> to your Star Map Vault for instant offline replay!
+          <p className="mt-1.5 text-sm text-[#C6D2F0] sm:text-base">
+            {hero.name} saved <strong className="text-[#F8FAFC]">{mission.payload.mission_title}</strong> and inked your printable Comic Study Notes below!
           </p>
 
-          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="rounded-2xl border border-white/15 bg-[#0B1026]/75 p-4">
               <div className="text-xs font-bold uppercase text-[#C6D2F0]">Score</div>
               <div className="font-display mt-1 text-3xl font-bold text-[#2DD4BF]">
@@ -296,7 +303,7 @@ export function StarshipClassroom({
           </div>
 
           {completion.newly_unlocked_badges.length > 0 && (
-            <div className="mt-6 rounded-2xl border border-[#F5B942]/45 bg-[#F5B942]/12 p-4">
+            <div className="mt-5 rounded-2xl border border-[#F5B942]/45 bg-[#F5B942]/12 p-4">
               <div className="inline-flex items-center gap-2 text-sm font-extrabold text-[#F5B942]">
                 <Sparkles className="h-4 w-4" />
                 New Planet Badge Unlocked!
@@ -315,7 +322,7 @@ export function StarshipClassroom({
             </div>
           )}
 
-          <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
+          <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
             <button
               type="button"
               onClick={onOpenStarMap}
@@ -332,6 +339,15 @@ export function StarshipClassroom({
             </button>
           </div>
         </section>
+
+        {/* Automatic Comic-Style Learning Notes Issue */}
+        <ComicNotes
+          mission={mission}
+          hero={hero}
+          callsign={callsign}
+          score={completion.score}
+          embedded
+        />
       </div>
     )
   }
@@ -360,6 +376,28 @@ export function StarshipClassroom({
           )}
           <button
             type="button"
+            onClick={() => setShortMode((prev) => !prev)}
+            aria-pressed={shortMode}
+            title="Switch between 16:9 Stage and 9:16 Vertical Short edit"
+            className={`tap-target inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-bold transition ${
+              shortMode
+                ? 'border-[#FB7185] bg-[#FB7185]/20 text-[#FB7185]'
+                : 'border-white/15 bg-[#131B3A] text-[#C6D2F0] hover:text-white'
+            }`}
+          >
+            {shortMode ? <Smartphone className="h-4 w-4" /> : <Monitor className="h-4 w-4" />}
+            {shortMode ? '9:16 Short' : '16:9 Edit'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setNotesOpen(true)}
+            className="tap-target inline-flex items-center gap-1.5 rounded-xl border border-[#F5B942]/50 bg-[#F5B942]/15 px-3 py-2 text-sm font-bold text-[#F5B942] transition hover:bg-[#F5B942]/25"
+          >
+            <BookText className="h-4 w-4" />
+            Comic Notes
+          </button>
+          <button
+            type="button"
             onClick={onToggleReadToMe}
             aria-pressed={readToMe}
             className={`tap-target inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-bold transition ${
@@ -384,24 +422,28 @@ export function StarshipClassroom({
 
       {/* Mission Heading */}
       <div className="px-1">
-        <h1 className="font-display text-2xl font-bold text-[#F8FAFC] sm:text-3xl">
+        <h1 className="font-comic text-3xl tracking-wide text-[#F8FAFC] sm:text-4xl">
           {mission.payload.mission_title}
         </h1>
         <p className="mt-1 text-sm text-[#C6D2F0]">{mission.payload.hero_intro}</p>
       </div>
 
-      {/* Remotion Interactive Video Stage */}
+      {/* Remotion Motion-Comic Interactive Video Stage */}
       <section className="deck-card relative overflow-hidden rounded-3xl p-2 sm:p-3">
-        <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-[#0B1026]">
+        <div
+          className={`relative mx-auto overflow-hidden rounded-2xl bg-[#0B1026] ${
+            shortMode ? 'aspect-[9/16] max-h-[680px] w-full max-w-[390px]' : 'aspect-video w-full'
+          }`}
+        >
           <Player
-            key={`${mission.mission_id}-${sceneIndex}`}
+            key={`${mission.mission_id}-${sceneIndex}-${shortMode ? 'short' : 'wide'}`}
             ref={playerRef}
             component={SpaceScene}
             inputProps={inputProps}
             durationInFrames={durationInFrames}
             fps={FPS}
-            compositionWidth={1280}
-            compositionHeight={720}
+            compositionWidth={shortMode ? 720 : 1280}
+            compositionHeight={shortMode ? 1280 : 720}
             style={{ width: '100%', height: '100%' }}
             controls={false}
             acknowledgeRemotionLicense
@@ -634,6 +676,15 @@ export function StarshipClassroom({
         ageBand={ageBand}
         readToMe={readToMe}
       />
+
+      {notesOpen && (
+        <ComicNotes
+          mission={mission}
+          hero={hero}
+          callsign={callsign}
+          onClose={() => setNotesOpen(false)}
+        />
+      )}
     </div>
   )
 }

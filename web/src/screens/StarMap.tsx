@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { HardDriveDownload, Lock, Play, Rocket, Star, Trophy } from 'lucide-react'
+import { BookText, HardDriveDownload, Lock, Play, Rocket, Star, Trophy } from 'lucide-react'
 import type {
   ExplorerProgressResponse,
   HeroDefinition,
   MissionRecord,
 } from '../types'
+import { ComicNotes } from '../components/ComicNotes'
 
 interface StarMapProps {
   callsign: string
@@ -24,6 +25,7 @@ export function StarMap({
   onGoToLaunchpad,
 }: StarMapProps) {
   const [heroFilter, setHeroFilter] = useState<string>('all')
+  const [notesMission, setNotesMission] = useState<MissionRecord | null>(null)
   const totalXp = progress?.total_xp ?? 0
   const missionsCompleted = progress?.missions_completed ?? 0
   const badges = progress?.badges ?? []
@@ -265,14 +267,24 @@ export function StarMap({
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => onReplayMission(m)}
-                    className="tap-target inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#233061] px-4 py-2.5 text-sm font-extrabold text-[#F8FAFC] transition hover:bg-[#F5B942] hover:text-[#0B1026]"
-                  >
-                    <Play className="h-4 w-4" />
-                    Replay Mission
-                  </button>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onReplayMission(m)}
+                      className="tap-target inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-[#233061] px-3 py-2.5 text-sm font-extrabold text-[#F8FAFC] transition hover:bg-[#F5B942] hover:text-[#0B1026]"
+                    >
+                      <Play className="h-4 w-4" />
+                      Replay
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNotesMission(m)}
+                      className="tap-target inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#F5B942]/45 bg-[#F5B942]/12 px-3 py-2.5 text-sm font-extrabold text-[#F5B942] transition hover:bg-[#F5B942] hover:text-[#0B1026]"
+                    >
+                      <BookText className="h-4 w-4" />
+                      Notes
+                    </button>
+                  </div>
                 </article>
               )
             })}
@@ -280,6 +292,15 @@ export function StarMap({
           </>
         )}
       </section>
+
+      {notesMission && (
+        <ComicNotes
+          mission={notesMission}
+          hero={heroMap.get(notesMission.hero_id) || heroes[0]}
+          callsign={callsign}
+          onClose={() => setNotesMission(null)}
+        />
+      )}
     </div>
   )
 }

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Captain Marvel comic portrait">
+  <defs>
+    <radialGradient id="cm-bg" cx="50%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#fde047" stop-opacity="0.95"/>
+      <stop offset="46%" stop-color="#0d9488"/>
+      <stop offset="100%" stop-color="#0b1026"/>
+    </radialGradient>
+    <pattern id="cm-dots" width="12" height="12" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r="2.1" fill="#050814" fill-opacity="0.24"/>
+    </pattern>
+    <filter id="cm-glow">
+      <feGaussianBlur stdDeviation="5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="400" height="400" fill="url(#cm-bg)"/>
+  <rect width="400" height="400" fill="url(#cm-dots)"/>
+  <!-- Binary photon starburst -->
+  <g stroke="#fef08a" stroke-opacity="0.4" stroke-width="6" stroke-linecap="round">
+    <line x1="200" y1="168" x2="10" y2="10"/><line x1="200" y1="168" x2="140" y2="-10"/>
+    <line x1="200" y1="168" x2="260" y2="-10"/><line x1="200" y1="168" x2="395" y2="10"/>
+    <line x1="200" y1="168" x2="-10" y2="168"/><line x1="200" y1="168" x2="410" y2="168"/>
+  </g>
+  <!-- Flowing golden cosmic hair -->
+  <path d="M114 234 Q102 88 200 58 Q298 88 286 234 L254 252 L146 252 Z" fill="#f59e0b" stroke="#050814" stroke-width="7"/>
+  <!-- Red & Navy Cosmic Suit -->
+  <path d="M24 410 L62 288 Q200 250 338 288 L376 410 Z" fill="#1e3a8a" stroke="#050814" stroke-width="8"/>
+  <path d="M88 282 L154 264 L168 410 L76 410 Z M312 282 L246 264 L232 410 L324 410 Z" fill="#dc2626" stroke="#050814" stroke-width="6"/>
+  <!-- Gold shoulder armor trim & chest Hala Star -->
+  <polygon points="200,292 212,324 246,324 218,342 228,376 200,356 172,376 182,342 154,324 188,324" fill="#fde047" stroke="#050814" stroke-width="5" filter="url(#cm-glow)"/>
+  <path d="M132 272 L200 296 L268 272" fill="none" stroke="#fde047" stroke-width="10" stroke-linecap="round"/>
+  <!-- Adult Face -->
+  <path d="M150 120 Q200 98 250 120 L248 204 Q200 256 152 204 Z" fill="#f3c6a5" stroke="#050814" stroke-width="6"/>
+  <!-- Hair bangs sweep -->
+  <path d="M140 132 Q168 82 228 96 Q256 106 262 142 Q232 108 184 114 Z" fill="#fbbf24" stroke="#050814" stroke-width="6" stroke-linejoin="round"/>
+  <!-- Binary glowing eyes -->
+  <g filter="url(#cm-glow)">
+    <polygon points="164,158 192,163 188,174 166,170" fill="#fef9c3" stroke="#050814" stroke-width="3.5"/>
+    <polygon points="236,158 208,163 212,174 234,170" fill="#fef9c3" stroke="#050814" stroke-width="3.5"/>
+  </g>
+  <path d="M180 206 Q200 218 220 206" fill="none" stroke="#050814" stroke-width="4.5" stroke-linecap="round"/>
+  <rect x="8" y="8" width="384" height="384" fill="none" stroke="#050814" stroke-width="14"/>
+</svg>

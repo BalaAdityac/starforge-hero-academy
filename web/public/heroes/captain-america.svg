@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Captain America comic portrait">
+  <defs>
+    <radialGradient id="ca-bg" cx="50%" cy="44%" r="70%">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="52%" stop-color="#1e3a8a"/>
+      <stop offset="100%" stop-color="#0b1026"/>
+    </radialGradient>
+    <pattern id="ca-dots" width="12" height="12" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r="2.1" fill="#050814" fill-opacity="0.25"/>
+    </pattern>
+  </defs>
+  <rect width="400" height="400" fill="url(#ca-bg)"/>
+  <rect width="400" height="400" fill="url(#ca-dots)"/>
+  <!-- Action burst lines -->
+  <g stroke="#f8fafc" stroke-opacity="0.22" stroke-width="6" stroke-linecap="round">
+    <line x1="200" y1="185" x2="10" y2="25"/><line x1="200" y1="185" x2="110" y2="-10"/>
+    <line x1="200" y1="185" x2="290" y2="-10"/><line x1="200" y1="185" x2="395" y2="30"/>
+    <line x1="200" y1="185" x2="-10" y2="180"/><line x1="200" y1="185" x2="410" y2="180"/>
+  </g>
+  <!-- Heroic broad shoulders -->
+  <path d="M22 410 L58 286 Q200 246 342 286 L378 410 Z" fill="#1d4ed8" stroke="#050814" stroke-width="7" stroke-linejoin="round"/>
+  <!-- Red & White Chest Stripes -->
+  <path d="M128 336 L128 410 L156 410 L156 336 Z" fill="#dc2626" stroke="#050814" stroke-width="4"/>
+  <path d="M156 336 L156 410 L186 410 L186 336 Z" fill="#f8fafc" stroke="#050814" stroke-width="4"/>
+  <path d="M186 336 L186 410 L214 410 L214 336 Z" fill="#dc2626" stroke="#050814" stroke-width="4"/>
+  <path d="M214 336 L214 410 L244 410 L244 336 Z" fill="#f8fafc" stroke="#050814" stroke-width="4"/>
+  <path d="M244 336 L244 410 L272 410 L272 336 Z" fill="#dc2626" stroke="#050814" stroke-width="4"/>
+  <!-- Brown tactical harness straps -->
+  <path d="M108 274 L138 342 M292 274 L262 342" stroke="#78350f" stroke-width="16" stroke-linecap="round"/>
+  <path d="M108 274 L138 342 M292 274 L262 342" stroke="#050814" stroke-width="4" stroke-linecap="round"/>
+  <!-- Chest Star -->
+  <polygon points="200,276 209,302 236,302 214,318 222,344 200,328 178,344 186,318 164,302 191,302" fill="#f8fafc" stroke="#050814" stroke-width="4.5" stroke-linejoin="round"/>
+  <!-- Adult chin & neck -->
+  <path d="M152 162 L248 162 L244 232 Q200 264 156 232 Z" fill="#f1c29b" stroke="#050814" stroke-width="6"/>
+  <path d="M178 214 Q200 222 222 214" fill="none" stroke="#050814" stroke-width="5" stroke-linecap="round"/>
+  <!-- Tactical Helmet -->
+  <path d="M138 168 L138 118 Q144 62 200 62 Q256 62 262 118 L262 168 L234 168 L224 142 L200 156 L176 142 L166 168 Z" fill="#1e40af" stroke="#050814" stroke-width="7" stroke-linejoin="round"/>
+  <!-- Chin strap -->
+  <path d="M148 170 L162 238 L178 242 L166 170 Z M252 170 L238 238 L222 242 L234 170 Z" fill="#1e3a8a" stroke="#050814" stroke-width="4"/>
+  <!-- Helmet 'A' Star -->
+  <text x="200" y="114" text-anchor="middle" font-family="Impact, sans-serif" font-size="44" font-weight="900" fill="#f8fafc" stroke="#050814" stroke-width="3">A</text>
+  <!-- White Helmet Wings -->
+  <path d="M138 112 L106 94 L116 114 L106 122 L138 128 Z" fill="#f8fafc" stroke="#050814" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M262 112 L294 94 L284 114 L294 122 L262 128 Z" fill="#f8fafc" stroke="#050814" stroke-width="4" stroke-linejoin="round"/>
+  <!-- Eyes -->
+  <ellipse cx="176" cy="160" rx="10" ry="6" fill="#ffffff" stroke="#050814" stroke-width="3"/>
+  <circle cx="177" cy="160" r="3.5" fill="#1d4ed8"/>
+  <ellipse cx="224" cy="160" rx="10" ry="6" fill="#ffffff" stroke="#050814" stroke-width="3"/>
+  <circle cx="223" cy="160" r="3.5" fill="#1d4ed8"/>
+  <!-- Iconic Concentric Vibranium-Style Shield foreground right -->
+  <g transform="translate(306, 314)">
+    <circle r="86" fill="#dc2626" stroke="#050814" stroke-width="7"/>
+    <circle r="66" fill="#f8fafc" stroke="#050814" stroke-width="4"/>
+    <circle r="46" fill="#dc2626" stroke="#050814" stroke-width="4"/>
+    <circle r="28" fill="#1d4ed8" stroke="#050814" stroke-width="4"/>
+    <polygon points="0,-24 6,-7 24,-7 9,4 15,21 0,10 -15,21 -9,4 -24,-7 -6,-7" fill="#f8fafc"/>
+  </g>
+  <rect x="8" y="8" width="384" height="384" fill="none" stroke="#050814" stroke-width="14"/>
+</svg>

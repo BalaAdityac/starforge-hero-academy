@@ -122,9 +122,13 @@ def _curated_mission(
     hero_name = hero["name"]
     style_flavor = {
         "iron-man": "Workshop lights are on—let's check the blueprints and power up the suit!",
+        "thor": "By the thunder of Asgard, you are going to love this heroic tale!",
+        "captain-america": "Listen up, team—here is our clear step-by-step briefing!",
+        "doctor-doom": "Pay close attention, apprentice—Doom demands only brilliant precision!",
         "spider-man": "Whoa, swing in close—this part is seriously awesome!",
         "captain-marvel": "Higher, further, faster! Eyes on the cosmic horizon, co-pilot.",
-        "thor": "By the thunder of the stars, you are going to love this heroic tale!",
+        "black-panther": "Let us study the science like true innovators of Wakanda.",
+        "hulk": "Gamma lab is open—let's SMASH this tricky idea into easy pieces!",
     }.get(hero["id"], "Ready for liftoff, explorer!")
 
     if "fraction" in t or "pizza" in t or "math" in t:

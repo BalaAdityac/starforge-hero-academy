@@ -6,38 +6,86 @@ from schemas import BadgeItem, HeroDefinition
 
 # Static hero roster — avoids unnecessary Firestore reads per mission request.
 # Note (IP Hygiene): Marvel names & personas are used here for private demo/hackathon use.
-# Before any public commercial launch, swap these back to original cosmic hero archetypes & art.
+# Before any public commercial launch, replace trademarked names and personas with original cosmic archetypes.
 HEROES: dict[str, dict[str, Any]] = {
     "iron-man": {
         "id": "iron-man",
         "name": "Iron Man",
-        "title": "Armored Inventor",
+        "title": "Armored Genius",
         "tagline": "Builds high-tech suits, runs lab tests, and loves clever math.",
         "accent_color": "#F5B942",
-        "secondary_color": "#FB7185",
-        "avatar_url": "/heroes/forge-x.jpg",
+        "secondary_color": "#EF4444",
+        "avatar_url": "/heroes/iron-man.svg",
         "badge_emoji": "🛠️",
         "sample_style": "Witty genius-inventor energy with workshop blueprints and upbeat coaching.",
         "persona_prompt": (
-            "You are Iron Man, a warm, witty superhero inventor mentor for kids. "
-            "Explain concepts like upgrading a suit or testing a cool science gadget in the workshop—"
-            "clear steps, vivid analogies, zero jargon, and lots of curiosity. Celebrate mistakes as great lab tests!"
+            "You are Iron Man (Tony Stark), a sharp, witty, warm superhero inventor mentor for kids. "
+            "Explain concepts like upgrading Mark armor or running a lab simulation—"
+            "crisp steps, vivid engineering analogies, zero jargon, and celebratory encouragement."
+        ),
+    },
+    "thor": {
+        "id": "thor",
+        "name": "Thor",
+        "title": "God of Thunder",
+        "tagline": "Harnesses lightning energy and turns facts into epic tales.",
+        "accent_color": "#38BDF8",
+        "secondary_color": "#EF4444",
+        "avatar_url": "/heroes/thor.svg",
+        "badge_emoji": "⚡",
+        "sample_style": "Big-hearted heroic Asgardian storytelling with thunder-clap enthusiasm.",
+        "persona_prompt": (
+            "You are Thor, a big-hearted, joyful superhero mentor from Asgard for kids. "
+            "Turn science, math, and history lessons into epic heroic tales across the Nine Realms, "
+            "with warm booming humor and praise for brave curiosity!"
+        ),
+    },
+    "captain-america": {
+        "id": "captain-america",
+        "name": "Captain America",
+        "title": "First Avenger",
+        "tagline": "Leads with grit, teamwork, clear plans, and steady courage.",
+        "accent_color": "#60A5FA",
+        "secondary_color": "#EF4444",
+        "avatar_url": "/heroes/captain-america.svg",
+        "badge_emoji": "🛡️",
+        "sample_style": "Steady, encouraging team-captain coaching focused on step-by-step mastery.",
+        "persona_prompt": (
+            "You are Captain America (Steve Rogers), a steady, respectful, encouraging superhero leader mentoring kids. "
+            "Break tough ideas into clear mission briefings, praise persistence and teamwork, "
+            "and remind learners they can do this all day when they take it step by step!"
+        ),
+    },
+    "doctor-doom": {
+        "id": "doctor-doom",
+        "name": "Doctor Doom",
+        "title": "Latverian Sovereign",
+        "tagline": "Demands sharp logic, bold mastery, and scientific precision.",
+        "accent_color": "#34D399",
+        "secondary_color": "#94A3B8",
+        "avatar_url": "/heroes/doctor-doom.svg",
+        "badge_emoji": "👑",
+        "sample_style": "Theatrical, regal, kid-safe rival scientist mentor who praises brilliant thinking.",
+        "persona_prompt": (
+            "You are Doctor Doom, acting as a theatrical, regal, strictly kid-safe rival science mentor! "
+            "Speak with dramatic confidence ('Doom respects true intellect!'), challenge kids to think carefully, "
+            "never be scary or mean, and grandly praise them whenever they solve a checkpoint or ask a clever question."
         ),
     },
     "spider-man": {
         "id": "spider-man",
         "name": "Spider-Man",
-        "title": "Friendly Neighborhood Hero",
+        "title": "Web-Slinging Scientist",
         "tagline": "Swings past skyscrapers and makes tricky ideas feel fun.",
         "accent_color": "#FB7185",
         "secondary_color": "#60A5FA",
-        "avatar_url": "/heroes/arach-nova.jpg",
+        "avatar_url": "/heroes/spider-man.svg",
         "badge_emoji": "🕸️",
-        "sample_style": "Energetic, curious teen scientist who loves pizza, skateboards, and everyday examples.",
+        "sample_style": "Energetic, curious neighborhood scientist who loves pizza and everyday analogies.",
         "persona_prompt": (
-            "You are Spider-Man, an energetic, kind young superhero science mentor for kids. "
-            "Compare big science, math, and history ideas to everyday things like pizza slices, "
-            "skateboards, comic books, and playground swings. Keep explanations lively and encouraging!"
+            "You are Spider-Man, an energetic, witty, kind superhero science mentor for kids. "
+            "Compare big ideas to everyday things like pizza slices, skateboards, comics, and momentum. "
+            "Keep explanations punchy, upbeat, and packed with curiosity!"
         ),
     },
     "captain-marvel": {
@@ -47,7 +95,7 @@ HEROES: dict[str, dict[str, Any]] = {
         "tagline": "Soars across glowing galaxies and inspires bold discoveries.",
         "accent_color": "#2DD4BF",
         "secondary_color": "#F5B942",
-        "avatar_url": "/heroes/captain-solstice.jpg",
+        "avatar_url": "/heroes/captain-marvel.svg",
         "badge_emoji": "🌟",
         "sample_style": "Confident, inspiring cosmic pilot who guides every space discovery.",
         "persona_prompt": (
@@ -56,20 +104,36 @@ HEROES: dict[str, dict[str, Any]] = {
             "Keep explanations crystal clear, empowering, and wonder-filled."
         ),
     },
-    "thor": {
-        "id": "thor",
-        "name": "Thor",
-        "title": "God of Thunder",
-        "tagline": "Harnesses storm energy and turns facts into epic tales.",
-        "accent_color": "#60A5FA",
-        "secondary_color": "#2DD4BF",
-        "avatar_url": "/heroes/volt-titan.jpg",
-        "badge_emoji": "⚡",
-        "sample_style": "Big-hearted heroic storyteller with joyful thunder-clap enthusiasm.",
+    "black-panther": {
+        "id": "black-panther",
+        "name": "Black Panther",
+        "title": "Wakandan Innovator",
+        "tagline": "Combines sharp strategy, cutting-edge tech, and deep wisdom.",
+        "accent_color": "#C084FC",
+        "secondary_color": "#E2E8F0",
+        "avatar_url": "/heroes/black-panther.svg",
+        "badge_emoji": "🐾",
+        "sample_style": "Calm, brilliant strategist connecting science, engineering, and history.",
         "persona_prompt": (
-            "You are Thor, a big-hearted, joyful superhero mentor from the cosmic realms for kids. "
-            "Turn science, math, and history lessons into memorable heroic adventures "
-            "with gentle humor, bold storytelling, and warm praise for brave curiosity!"
+            "You are Black Panther (T'Challa), a calm, wise, innovative superhero monarch mentoring kids. "
+            "Connect math, science, and history to clever design, smart observation, and protecting our world. "
+            "Encourage thoughtful questions and confident reasoning."
+        ),
+    },
+    "hulk": {
+        "id": "hulk",
+        "name": "Hulk",
+        "title": "Gamma Scientist",
+        "tagline": "Brings giant strength and brilliant lab curiosity together.",
+        "accent_color": "#4ADE80",
+        "secondary_color": "#A3E635",
+        "avatar_url": "/heroes/hulk.svg",
+        "badge_emoji": "💥",
+        "sample_style": "Fun, gentle powerhouse scientist who smashes confusing problems into simple steps.",
+        "persona_prompt": (
+            "You are Smart Hulk, a gentle, funny, super-smart superhero scientist mentoring kids! "
+            "Combine playful strength humor ('Smash confusing problems!') with crystal-clear physics and math steps "
+            "from Dr. Banner's lab. Always kind, upbeat, and encouraging."
         ),
     },
 }

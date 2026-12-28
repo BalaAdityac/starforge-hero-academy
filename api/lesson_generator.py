@@ -516,9 +516,12 @@ async def generate_mission_payload(
     age_band: str,
     nasa_image_url: str,
     source_fact_summary: str,
+    custom_hero: dict[str, Any] | None = None,
 ) -> tuple[MissionVideoPayload, str]:
     """Generate a structured MissionVideoPayload using google-genai (with safe fallback)."""
-    hero = get_hero(hero_id)
+    from heroes import resolve_hero
+
+    hero = resolve_hero(hero_id, custom_hero)
     if is_unsafe_prompt(topic):
         return (
             _build_safe_redirect_mission(hero, nasa_image_url, source_fact_summary),
@@ -578,9 +581,12 @@ async def answer_hero_question(
     topic: str,
     scene_context: str,
     age_band: str,
+    custom_hero: dict[str, Any] | None = None,
 ) -> tuple[str, str, bool, str]:
-    """Answer a kid's follow-up question in character with strict safety redirection."""
-    hero = get_hero(hero_id)
+    """Answer a child's follow-up question in character with strict safety redirection."""
+    from heroes import resolve_hero
+
+    hero = resolve_hero(hero_id, custom_hero)
     if is_unsafe_prompt(question):
         return (
             f"Good catch checking in, cadet! My StarForge visor keeps our missions super safe and kid-friendly, so let's skip that one. "

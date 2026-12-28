@@ -69,7 +69,7 @@ export function AskHeroDrawer({
         },
       ])
       if (readToMe) {
-        void speakAsHero(hero.id, reply.answer)
+        void speakAsHero(hero.voice_key || hero.id, reply.answer)
       }
     } finally {
       setLoading(false)
@@ -165,7 +165,7 @@ export function AskHeroDrawer({
                 {msg.role === 'hero' && (
                   <button
                     type="button"
-                    onClick={() => void speakAsHero(hero.id, msg.text)}
+                    onClick={() => void speakAsHero(hero.voice_key || hero.id, msg.text)}
                     className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-[#C6D2F0] hover:text-[#F5B942]"
                   >
                     <Volume2 className="h-3.5 w-3.5" />

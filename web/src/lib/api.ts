@@ -3,6 +3,7 @@ import {
   type AgeBand,
   type AskHeroResponse,
   type BadgeItem,
+  type CustomHeroSpec,
   type ExplorerProgressResponse,
   type HeroDefinition,
   type MissionRecord,
@@ -76,6 +77,7 @@ export async function generateMission(params: {
   age_band: AgeBand
   hero_id: string
   topic: string
+  custom_hero?: CustomHeroSpec | null
 }): Promise<MissionRecord> {
   const res = await fetch('/api/missions/generate', {
     method: 'POST',

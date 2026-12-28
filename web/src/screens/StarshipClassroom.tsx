@@ -142,10 +142,11 @@ export function StarshipClassroom({
   }, [checkpointOpen, calmMode])
 
   // Play character-matched neural voiceover (edge-tts) whenever Read to Me is active
+  const voiceId = hero.voice_key || hero.id
   useEffect(() => {
     if (!activeScene) return
     if (readToMe && isPlaying && !checkpointOpen && !askOpen) {
-      void speakAsHero(hero.id, `${activeScene.headline}. ${activeScene.narration_script}`, {
+      void speakAsHero(voiceId, `${activeScene.headline}. ${activeScene.narration_script}`, {
         onStart: (src) => setVoiceSource(src),
         onEnd: () => setVoiceSource(null),
       })
@@ -156,7 +157,7 @@ export function StarshipClassroom({
     return () => {
       stopSpeaking()
     }
-  }, [activeScene, hero.id, readToMe, isPlaying, checkpointOpen, askOpen])
+  }, [activeScene, voiceId, readToMe, isPlaying, checkpointOpen, askOpen])
 
   // Auto-pause at the end of scene to present checkpoint quiz or advance
   useEffect(() => {
@@ -258,7 +259,7 @@ export function StarshipClassroom({
       sfxCorrect()
       const msg = 'Spot on, cadet! +20 bonus star XP earned!'
       setFeedback({ correct: true, selected: choice, message: msg })
-      if (readToMe) void speakAsHero(hero.id, msg)
+      if (readToMe) void speakAsHero(voiceId, msg)
     } else {
       sfxWrong()
       const count = (wrongAttempts[sid] || 0) + 1
@@ -269,7 +270,7 @@ export function StarshipClassroom({
           ? `Hero Hint: Look right at "${activeScene.visual_keyword}"—remember: ${activeScene.caption_text}`
           : 'Almost there! Re-read the speech box clue and give the other option a shot.'
       setFeedback({ correct: false, selected: choice, message: msg })
-      if (readToMe) void speakAsHero(hero.id, msg)
+      if (readToMe) void speakAsHero(voiceId, msg)
     }
   }
 
@@ -291,7 +292,7 @@ export function StarshipClassroom({
       onMissionCompleted(result)
       if (readToMe) {
         void speakAsHero(
-          hero.id,
+          voiceId,
           `Mission complete! You scored ${result.score} percent and earned ${result.xp_awarded || 50} X P!`
         )
       }

@@ -1,9 +1,10 @@
-import type { ExplorerProfile, MissionRecord } from '../types'
+import type { ExplorerProfile, HeroDefinition, MissionRecord } from '../types'
 
 const DB_NAME = 'starforge-vault-v1'
-const DB_VERSION = 1
+const DB_VERSION = 2
 const PROFILE_STORE = 'profile'
 const MISSIONS_STORE = 'missions'
+const CUSTOM_HEROES_STORE = 'custom_heroes'
 const PROFILE_KEY = 'anonymous-explorer'
 
 const CALLSIGN_WORDS = [
@@ -42,6 +43,9 @@ function openVault(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(MISSIONS_STORE)) {
         db.createObjectStore(MISSIONS_STORE, { keyPath: 'mission_id' })
+      }
+      if (!db.objectStoreNames.contains(CUSTOM_HEROES_STORE)) {
+        db.createObjectStore(CUSTOM_HEROES_STORE, { keyPath: 'id' })
       }
     }
     request.onsuccess = () => resolve(request.result)
@@ -144,5 +148,51 @@ export async function getOfflineMission(missionId: string): Promise<MissionRecor
     return item ?? null
   } catch {
     return null
+  }
+}
+
+export async function loadCustomHeroes(): Promise<HeroDefinition[]> {
+  try {
+    const db = await openVault()
+    const items = await new Promise<HeroDefinition[]>((resolve, reject) => {
+      const tx = db.transaction(CUSTOM_HEROES_STORE, 'readonly')
+      const req = tx.objectStore(CUSTOM_HEROES_STORE).getAll()
+      req.onsuccess = () => resolve((req.result as HeroDefinition[]) || [])
+      req.onerror = () => reject(req.error)
+    })
+    db.close()
+    return items
+  } catch {
+    return []
+  }
+}
+
+export async function saveCustomHero(hero: HeroDefinition): Promise<void> {
+  try {
+    const db = await openVault()
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(CUSTOM_HEROES_STORE, 'readwrite')
+      tx.objectStore(CUSTOM_HEROES_STORE).put({ ...hero, is_custom: true })
+      tx.oncomplete = () => resolve()
+      tx.onerror = () => reject(tx.error)
+    })
+    db.close()
+  } catch {
+    // Non-fatal fallback
+  }
+}
+
+export async function deleteCustomHero(heroId: string): Promise<void> {
+  try {
+    const db = await openVault()
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(CUSTOM_HEROES_STORE, 'readwrite')
+      tx.objectStore(CUSTOM_HEROES_STORE).delete(heroId)
+      tx.oncomplete = () => resolve()
+      tx.onerror = () => reject(tx.error)
+    })
+    db.close()
+  } catch {
+    // Non-fatal fallback
   }
 }

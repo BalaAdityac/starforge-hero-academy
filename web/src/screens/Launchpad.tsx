@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Compass, Dices, Rocket, ShieldCheck, Sparkles } from 'lucide-react'
+import { Compass, Dices, Plus, Rocket, ShieldCheck, Sparkles, Trash2 } from 'lucide-react'
 import {
   STARTER_TOPICS,
   type AgeBand,
@@ -7,6 +7,7 @@ import {
   type HeroDefinition,
 } from '../types'
 import { generateRandomCallsign } from '../lib/db'
+import { CreateHeroModal } from '../components/CreateHeroModal'
 
 interface LaunchpadProps {
   profile: ExplorerProfile
@@ -15,6 +16,8 @@ interface LaunchpadProps {
   errorMessage: string | null
   onUpdateProfile: (patch: Partial<ExplorerProfile>) => void
   onLaunchMission: (topic: string) => void
+  onAddCustomHero: (hero: HeroDefinition) => void
+  onDeleteCustomHero: (heroId: string) => void
 }
 
 const AGE_BANDS: Array<{ value: AgeBand; label: string; desc: string }> = [
@@ -37,9 +40,12 @@ export function Launchpad({
   errorMessage,
   onUpdateProfile,
   onLaunchMission,
+  onAddCustomHero,
+  onDeleteCustomHero,
 }: LaunchpadProps) {
   const [topic, setTopic] = useState('')
   const [loadingIdx, setLoadingIdx] = useState(0)
+  const [creatorOpen, setCreatorOpen] = useState(false)
 
   useEffect(() => {
     if (!launching) {
@@ -164,54 +170,106 @@ export function Launchpad({
           {heroes.map((hero) => {
             const active = profile.preferred_hero_id === hero.id
             return (
-              <button
-                key={hero.id}
-                type="button"
-                onClick={() => onUpdateProfile({ preferred_hero_id: hero.id })}
-                aria-pressed={active}
-                className={`tap-target group flex flex-col items-start gap-3 rounded-3xl border p-4 text-left transition ${
-                  active
-                    ? 'bg-[#1A244B] shadow-xl'
-                    : 'bg-[#131B3A]/90 border-white/12 hover:border-white/30 hover:bg-[#1A244B]/80'
-                }`}
-                style={{
-                  borderColor: active ? hero.accent_color : undefined,
-                  borderWidth: active ? 2 : 1,
-                }}
-              >
-                <div className="relative w-full overflow-hidden rounded-2xl bg-[#0B1026]">
-                  <img
-                    src={hero.avatar_url}
-                    alt={`${hero.name}, ${hero.title}`}
-                    className={`aspect-square w-full object-cover transition duration-300 ${
-                      profile.calm_mode ? '' : 'group-hover:scale-105'
-                    }`}
-                  />
-                  {active && (
-                    <span
-                      className="absolute right-2 top-2 rounded-full px-2.5 py-1 text-xs font-extrabold text-[#0B1026]"
-                      style={{ backgroundColor: hero.accent_color }}
-                    >
-                      ✓ Selected
-                    </span>
-                  )}
-                </div>
-                <div className="w-full">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="font-display text-lg font-bold text-[#F8FAFC]">{hero.name}</h3>
-                    <span className="text-lg" aria-hidden="true">
-                      {hero.badge_emoji}
-                    </span>
+              <div key={hero.id} className="relative">
+                <button
+                  type="button"
+                  onClick={() => onUpdateProfile({ preferred_hero_id: hero.id })}
+                  aria-pressed={active}
+                  className={`tap-target group flex h-full w-full flex-col items-start gap-3 rounded-3xl border p-4 text-left transition ${
+                    active
+                      ? 'bg-[#1A244B] shadow-xl'
+                      : 'bg-[#131B3A]/90 border-white/12 hover:border-white/30 hover:bg-[#1A244B]/80'
+                  }`}
+                  style={{
+                    borderColor: active ? hero.accent_color : undefined,
+                    borderWidth: active ? 2 : 1,
+                  }}
+                >
+                  <div className="relative w-full overflow-hidden rounded-2xl bg-[#0B1026]">
+                    <img
+                      src={hero.avatar_url}
+                      alt={`${hero.name}, ${hero.title}`}
+                      className={`aspect-square w-full object-cover transition duration-300 ${
+                        profile.calm_mode ? '' : 'group-hover:scale-105'
+                      }`}
+                    />
+                    {hero.is_custom && (
+                      <span className="absolute left-2 top-2 rounded-full bg-[#050814]/85 px-2 py-0.5 text-[10px] font-black uppercase text-[#FDE047]">
+                        Custom
+                      </span>
+                    )}
+                    {active && (
+                      <span
+                        className="absolute right-2 top-2 rounded-full px-2.5 py-1 text-xs font-extrabold text-[#0B1026]"
+                        style={{ backgroundColor: hero.accent_color }}
+                      >
+                        ✓ Selected
+                      </span>
+                    )}
                   </div>
-                  <p className="text-xs font-bold uppercase tracking-wide" style={{ color: hero.accent_color }}>
-                    {hero.title}
-                  </p>
-                  <p className="mt-1.5 text-sm leading-snug text-[#C6D2F0]">{hero.tagline}</p>
-                </div>
-              </button>
+                  <div className="w-full">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-display line-clamp-1 text-lg font-bold text-[#F8FAFC]">
+                        {hero.name}
+                      </h3>
+                      <span className="text-lg" aria-hidden="true">
+                        {hero.badge_emoji}
+                      </span>
+                    </div>
+                    <p
+                      className="text-xs font-bold uppercase tracking-wide"
+                      style={{ color: hero.accent_color }}
+                    >
+                      {hero.title}
+                    </p>
+                    <p className="mt-1.5 line-clamp-2 text-sm leading-snug text-[#C6D2F0]">
+                      {hero.tagline}
+                    </p>
+                  </div>
+                </button>
+                {hero.is_custom && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onDeleteCustomHero(hero.id)
+                    }}
+                    aria-label={`Delete custom hero ${hero.name}`}
+                    title={`Remove ${hero.name}`}
+                    className="absolute bottom-3 right-3 flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-[#0B1026]/90 text-[#C6D2F0] transition hover:border-[#FB7185] hover:text-[#FB7185]"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
             )
           })}
+
+          {/* + Create Your Own Hero Card */}
+          <button
+            type="button"
+            onClick={() => setCreatorOpen(true)}
+            className="tap-target group flex min-h-[260px] flex-col items-center justify-center gap-3 rounded-3xl border-2 border-dashed border-[#F5B942]/55 bg-[#131B3A]/70 p-6 text-center transition hover:border-[#F5B942] hover:bg-[#1A244B]"
+          >
+            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#F5B942]/20 text-[#F5B942] transition group-hover:scale-110">
+              <Plus className="h-9 w-9" />
+            </div>
+            <div>
+              <h3 className="font-comic text-2xl tracking-wide text-[#FDE047]">
+                Create Your Hero!
+              </h3>
+              <p className="mt-1 text-xs font-bold leading-snug text-[#C6D2F0]">
+                Invent your own teacher, pick a neural voice &amp; comic poster!
+              </p>
+            </div>
+          </button>
         </div>
+
+        <CreateHeroModal
+          open={creatorOpen}
+          onClose={() => setCreatorOpen(false)}
+          onSaveHero={onAddCustomHero}
+        />
       </section>
 
       {/* Step 3: Study Topic & Launch */}

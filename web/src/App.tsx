@@ -11,8 +11,11 @@ import {
 } from './types'
 import {
   defaultProfile,
+  deleteCustomHero,
   listOfflineMissions,
+  loadCustomHeroes,
   loadExplorerProfile,
+  saveCustomHero,
   saveExplorerProfile,
 } from './lib/db'
 import { fetchExplorerProgress, fetchHeroes, generateMission } from './lib/api'
@@ -30,7 +33,8 @@ const StarMap = lazy(() =>
 export function App() {
   const [screen, setScreen] = useState<ScreenId>('launchpad')
   const [profile, setProfile] = useState<ExplorerProfile>(() => defaultProfile())
-  const [heroes, setHeroes] = useState<HeroDefinition[]>(DEFAULT_HEROES)
+  const [builtInHeroes, setBuiltInHeroes] = useState<HeroDefinition[]>(DEFAULT_HEROES)
+  const [customHeroes, setCustomHeroes] = useState<HeroDefinition[]>([])
   const [activeMission, setActiveMission] = useState<MissionRecord | null>(null)
   const [offlineMissions, setOfflineMissions] = useState<MissionRecord[]>([])
   const [progress, setProgress] = useState<ExplorerProgressResponse | null>(null)
@@ -40,18 +44,22 @@ export function App() {
     typeof navigator !== 'undefined' ? navigator.onLine : true
   )
 
-  // Hydrate anonymous explorer profile, hero roster, and offline vault
+  const heroes = [...builtInHeroes, ...customHeroes]
+
+  // Hydrate anonymous explorer profile, hero roster, custom heroes, and offline vault
   useEffect(() => {
     let mounted = true
     ;(async () => {
-      const [loadedProfile, loadedHeroes, cached] = await Promise.all([
+      const [loadedProfile, loadedHeroes, loadedCustom, cached] = await Promise.all([
         loadExplorerProfile(),
         fetchHeroes(),
+        loadCustomHeroes(),
         listOfflineMissions(),
       ])
       if (!mounted) return
       setProfile(loadedProfile)
-      setHeroes(loadedHeroes)
+      setBuiltInHeroes(loadedHeroes)
+      setCustomHeroes(loadedCustom)
       setOfflineMissions(cached)
       const prog = await fetchExplorerProgress(
         loadedProfile.explorer_id,
@@ -91,6 +99,20 @@ export function App() {
     })
   }
 
+  const handleAddCustomHero = (hero: HeroDefinition) => {
+    setCustomHeroes((prev) => [...prev, hero])
+    void saveCustomHero(hero)
+    updateProfile({ preferred_hero_id: hero.id })
+  }
+
+  const handleDeleteCustomHero = (heroId: string) => {
+    setCustomHeroes((prev) => prev.filter((h) => h.id !== heroId))
+    void deleteCustomHero(heroId)
+    if (profile.preferred_hero_id === heroId) {
+      updateProfile({ preferred_hero_id: 'iron-man' })
+    }
+  }
+
   const refreshVaultAndProgress = async () => {
     const [cached, prog] = await Promise.all([
       listOfflineMissions(),
@@ -103,6 +125,20 @@ export function App() {
   const handleLaunchMission = async (topic: string) => {
     setLaunching(true)
     setErrorMessage(null)
+    const selectedHero = heroes.find((h) => h.id === profile.preferred_hero_id)
+    const customHeroSpec = selectedHero?.is_custom
+      ? {
+          id: selectedHero.id,
+          name: selectedHero.name,
+          title: selectedHero.title,
+          tagline: selectedHero.tagline,
+          accent_color: selectedHero.accent_color,
+          secondary_color: selectedHero.secondary_color,
+          badge_emoji: selectedHero.badge_emoji,
+          teaching_style: selectedHero.sample_style,
+          voice_key: selectedHero.voice_key || 'iron-man',
+        }
+      : null
     try {
       const mission = await generateMission({
         explorer_id: profile.explorer_id,
@@ -110,6 +146,7 @@ export function App() {
         age_band: profile.age_band,
         hero_id: profile.preferred_hero_id,
         topic,
+        custom_hero: customHeroSpec,
       })
       setActiveMission(mission)
       setScreen('classroom')
@@ -268,6 +305,8 @@ export function App() {
             errorMessage={errorMessage}
             onUpdateProfile={updateProfile}
             onLaunchMission={(topic) => void handleLaunchMission(topic)}
+            onAddCustomHero={handleAddCustomHero}
+            onDeleteCustomHero={handleDeleteCustomHero}
           />
         )}
         <Suspense

@@ -68,12 +68,30 @@ class HeroDefinition(BaseModel):
     sample_style: str
 
 
+class CustomHeroSpec(BaseModel):
+    """User-created superhero mentor passed per mission (zero-PII, client-stored in IndexedDB)."""
+
+    id: str = Field(min_length=2, max_length=80)
+    name: str = Field(min_length=2, max_length=32)
+    title: str = Field(default="Custom Hero Mentor", min_length=2, max_length=40)
+    tagline: str = Field(default="Ready to guide your next mission!", max_length=120)
+    accent_color: str = Field(default="#F5B942", max_length=16)
+    secondary_color: str = Field(default="#2DD4BF", max_length=16)
+    badge_emoji: str = Field(default="🌟", max_length=8)
+    teaching_style: str = Field(
+        default="Friendly, encouraging, curious mentor who uses fun everyday examples.",
+        max_length=220,
+    )
+    voice_key: str = Field(default="iron-man", max_length=32)
+
+
 class GenerateMissionRequest(BaseModel):
     explorer_id: str = Field(min_length=3, max_length=120)
     callsign: str = Field(default="Comet-47", min_length=2, max_length=32)
     age_band: Literal["6-8", "9-12", "13+"] = "9-12"
     hero_id: str = "iron-man"
     topic: str = Field(min_length=2, max_length=80)
+    custom_hero: CustomHeroSpec | None = None
 
 
 class MissionRecord(BaseModel):
@@ -85,6 +103,7 @@ class MissionRecord(BaseModel):
     nasa_image_url: str
     source_fact_summary: str
     payload: MissionVideoPayload
+    custom_hero: CustomHeroSpec | None = None
     score: int = 0
     correct_answers: int = 0
     total_questions: int = 0

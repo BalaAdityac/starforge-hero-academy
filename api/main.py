@@ -104,7 +104,10 @@ async def generate_tts(req: TTSRequest) -> Response:
 @app.post("/api/missions/generate", response_model=MissionRecord)
 async def create_mission(req: GenerateMissionRequest) -> MissionRecord:
     """2-step MCP pre-fetch -> Gemini structured output -> store 1 doc -> return mission JSON."""
-    hero = get_hero(req.hero_id)
+    from heroes import resolve_hero
+
+    custom_hero_dict = req.custom_hero.model_dump() if req.custom_hero else None
+    hero = resolve_hero(req.hero_id, custom_hero_dict)
     context = await prefetch_mission_context(req.topic)
     payload, ai_source = await generate_mission_payload(
         topic=req.topic,
@@ -112,6 +115,7 @@ async def create_mission(req: GenerateMissionRequest) -> MissionRecord:
         age_band=req.age_band,
         nasa_image_url=context["nasa_image_url"],
         source_fact_summary=context["source_fact_summary"],
+        custom_hero=custom_hero_dict,
     )
 
     quiz_scenes = [s for s in payload.scenes if s.checkpoint_question and s.correct_option in {"A", "B"}]
@@ -125,6 +129,7 @@ async def create_mission(req: GenerateMissionRequest) -> MissionRecord:
         nasa_image_url=payload.nasa_image_url,
         source_fact_summary=payload.source_fact_summary,
         payload=payload,
+        custom_hero=req.custom_hero,
         score=0,
         correct_answers=0,
         total_questions=len(quiz_scenes),
@@ -150,16 +155,20 @@ async def create_mission(req: GenerateMissionRequest) -> MissionRecord:
 @app.post("/api/missions/{mission_id}/ask", response_model=AskHeroResponse)
 async def ask_hero(mission_id: str, req: AskHeroRequest) -> AskHeroResponse:
     """Answer a child's follow-up question in character with strict safety rules."""
+    from heroes import resolve_hero
+
     mission = store.get_mission(mission_id)
     if mission is None:
         raise HTTPException(status_code=404, detail="Mission not found")
-    hero = get_hero(mission.get("hero_id", "iron-man"))
+    custom_hero_dict = mission.get("custom_hero")
+    hero = resolve_hero(mission.get("hero_id", "iron-man"), custom_hero_dict)
     answer, emotion, safe_redirect, ai_source = await answer_hero_question(
         question=req.question,
         hero_id=hero["id"],
         topic=mission.get("topic", "space science"),
         scene_context=req.scene_context,
         age_band=req.age_band,
+        custom_hero=custom_hero_dict,
     )
     return AskHeroResponse(
         hero_id=hero["id"],

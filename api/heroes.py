@@ -260,6 +260,51 @@ def get_hero(hero_id: str) -> dict[str, Any]:
     return HEROES.get(resolved_id, HEROES["iron-man"])
 
 
+def resolve_hero(hero_id: str, custom_hero: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Resolve either a built-in mentor or a sanitized, kid-safe user-created custom hero."""
+    if not custom_hero:
+        return get_hero(hero_id)
+    raw_name = str(custom_hero.get("name", "")).strip()[:32]
+    raw_title = str(custom_hero.get("title", "Custom Hero Mentor")).strip()[:40]
+    raw_style = str(
+        custom_hero.get(
+            "teaching_style",
+            "Friendly, encouraging, curious mentor who uses fun everyday examples.",
+        )
+    ).strip()[:220]
+    raw_tagline = str(
+        custom_hero.get("tagline", "Ready to guide your next mission!")
+    ).strip()[:120]
+
+    # Guard custom hero inputs against unsafe terms
+    combined = f"{raw_name} {raw_title} {raw_style} {raw_tagline}"
+    if not raw_name or is_unsafe_prompt(combined):
+        return get_hero("iron-man")
+
+    voice_key = str(custom_hero.get("voice_key", "iron-man")).strip()
+    if voice_key not in HEROES:
+        voice_key = "iron-man"
+
+    return {
+        "id": str(custom_hero.get("id") or hero_id)[:80],
+        "name": raw_name,
+        "title": raw_title or "Custom Hero Mentor",
+        "tagline": raw_tagline,
+        "accent_color": str(custom_hero.get("accent_color") or "#F5B942")[:16],
+        "secondary_color": str(custom_hero.get("secondary_color") or "#2DD4BF")[:16],
+        "avatar_url": "/heroes/iron-man.svg",
+        "badge_emoji": str(custom_hero.get("badge_emoji") or "🌟")[:8],
+        "sample_style": raw_style,
+        "voice_key": voice_key,
+        "persona_prompt": (
+            f"You are {raw_name}, titled '{raw_title}', a kid-created superhero mentor teaching children! "
+            f"Your teaching style: {raw_style}. "
+            "Stay upbeat, respectful, imaginative, and scientifically accurate. "
+            "Never break character into anything scary or inappropriate."
+        ),
+    }
+
+
 def is_unsafe_prompt(text: str) -> bool:
     lowered = text.lower()
     return any(keyword in lowered for keyword in UNSAFE_KEYWORDS)

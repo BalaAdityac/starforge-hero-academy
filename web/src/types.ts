@@ -36,6 +36,20 @@ export interface HeroDefinition {
   avatar_url: string
   badge_emoji: string
   sample_style: string
+  is_custom?: boolean
+  voice_key?: string
+}
+
+export interface CustomHeroSpec {
+  id: string
+  name: string
+  title: string
+  tagline: string
+  accent_color: string
+  secondary_color: string
+  badge_emoji: string
+  teaching_style: string
+  voice_key: string
 }
 
 export interface MissionRecord {
@@ -47,6 +61,7 @@ export interface MissionRecord {
   nasa_image_url: string
   source_fact_summary: string
   payload: MissionVideoPayload
+  custom_hero?: CustomHeroSpec | null
   score: number
   correct_answers: number
   total_questions: number

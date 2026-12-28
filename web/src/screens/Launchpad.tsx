@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Compass, Dices, FileText, Plus, Rocket, ShieldCheck, Sparkles, Trash2, Upload, X } from 'lucide-react'
+import { Camera, Compass, Dices, FileText, Plus, Rocket, RotateCcw, ShieldCheck, Sparkles, Trash2, Upload, X } from 'lucide-react'
 import {
   STARTER_TOPICS,
   type AgeBand,
@@ -7,11 +7,13 @@ import {
   type HeroDefinition,
 } from '../types'
 import { generateRandomCallsign } from '../lib/db'
+import { resizeAvatarFile } from '../lib/customHero'
 import { CreateHeroModal } from '../components/CreateHeroModal'
 
 interface LaunchpadProps {
   profile: ExplorerProfile
   heroes: HeroDefinition[]
+  heroOverrides: Record<string, string>
   launching: boolean
   errorMessage: string | null
   onUpdateProfile: (patch: Partial<ExplorerProfile>) => void
@@ -19,6 +21,8 @@ interface LaunchpadProps {
   onLaunchPdfMission: (file: File, topicHint: string) => void
   onAddCustomHero: (hero: HeroDefinition) => void
   onDeleteCustomHero: (heroId: string) => void
+  onSwapHeroPortrait: (heroId: string, dataUrl: string) => void
+  onResetHeroPortrait: (heroId: string) => void
 }
 
 const AGE_BANDS: Array<{ value: AgeBand; label: string; desc: string }> = [
@@ -37,6 +41,7 @@ const LOADING_MESSAGES = [
 export function Launchpad({
   profile,
   heroes,
+  heroOverrides,
   launching,
   errorMessage,
   onUpdateProfile,
@@ -44,6 +49,8 @@ export function Launchpad({
   onLaunchPdfMission,
   onAddCustomHero,
   onDeleteCustomHero,
+  onSwapHeroPortrait,
+  onResetHeroPortrait,
 }: LaunchpadProps) {
   const [topic, setTopic] = useState('')
   const [loadingIdx, setLoadingIdx] = useState(0)
@@ -52,7 +59,25 @@ export function Launchpad({
   const [pdfFile, setPdfFile] = useState<File | null>(null)
   const [pdfHint, setPdfHint] = useState('')
   const [pdfError, setPdfError] = useState<string | null>(null)
+  const [portraitNote, setPortraitNote] = useState<string | null>(null)
   const pdfInputRef = useRef<HTMLInputElement>(null)
+  const portraitInputRef = useRef<HTMLInputElement>(null)
+  const portraitTargetIdRef = useRef<string | null>(null)
+
+  const handlePortraitFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    const targetId = portraitTargetIdRef.current
+    e.target.value = ''
+    if (!file || !targetId) return
+    try {
+      const dataUrl = await resizeAvatarFile(file)
+      onSwapHeroPortrait(targetId, dataUrl)
+      setPortraitNote('Portrait saved locally on this device only.')
+      window.setTimeout(() => setPortraitNote(null), 3500)
+    } catch (err) {
+      setPortraitNote(err instanceof Error ? err.message : 'Could not load image.')
+    }
+  }
 
   useEffect(() => {
     if (!launching) {
@@ -163,36 +188,62 @@ export function Launchpad({
 
       {/* Step 2: Hero Mentor Picker */}
       <section aria-labelledby="hero-heading">
-        <div className="mb-3 flex items-center justify-between px-1">
-          <h2 id="hero-heading" className="font-display text-xl font-bold text-[#F8FAFC]">
-            2. Choose Your Hero Mentor
-          </h2>
+        <input
+          ref={portraitInputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          className="sr-only"
+          aria-label="Upload custom local portrait image"
+          onChange={(e) => void handlePortraitFile(e)}
+        />
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 id="hero-heading" className="font-display text-xl font-bold text-[#F8FAFC]">
+              2. Choose Your Hero Mentor
+            </h2>
+            <span className="text-[11px] font-semibold text-[#C6D2F0]/80">
+              Tap 📷 on any card to swap your own local portrait
+            </span>
+          </div>
           {selectedHero && (
             <span className="text-sm font-bold" style={{ color: selectedHero.accent_color }}>
               Co-pilot: {selectedHero.name}
             </span>
           )}
         </div>
+        {portraitNote && (
+          <div
+            role="status"
+            className="mb-3 rounded-xl border border-[#2DD4BF]/40 bg-[#2DD4BF]/12 px-3 py-1.5 text-xs font-bold text-[#2DD4BF]"
+          >
+            {portraitNote}
+          </div>
+        )}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {heroes.map((hero) => {
             const active = profile.preferred_hero_id === hero.id
+            const hasOverride = !hero.is_custom && Boolean(heroOverrides[hero.id])
             return (
-              <div key={hero.id} className="relative">
-                <button
-                  type="button"
-                  onClick={() => onUpdateProfile({ preferred_hero_id: hero.id })}
-                  aria-pressed={active}
-                  className={`tap-target group flex h-full w-full flex-col items-start gap-3 rounded-3xl border p-4 text-left transition ${
-                    active
-                      ? 'bg-[#1A244B] shadow-xl'
-                      : 'bg-[#131B3A]/90 border-white/12 hover:border-white/30 hover:bg-[#1A244B]/80'
-                  }`}
-                  style={{
-                    borderColor: active ? hero.accent_color : undefined,
-                    borderWidth: active ? 2 : 1,
-                  }}
-                >
-                  <div className="relative w-full overflow-hidden rounded-2xl bg-[#0B1026]">
+              <div
+                key={hero.id}
+                className={`group relative flex h-full flex-col items-start gap-3 rounded-3xl border p-4 text-left transition ${
+                  active
+                    ? 'bg-[#1A244B] shadow-xl'
+                    : 'bg-[#131B3A]/90 border-white/12 hover:border-white/30 hover:bg-[#1A244B]/80'
+                }`}
+                style={{
+                  borderColor: active ? hero.accent_color : undefined,
+                  borderWidth: active ? 2 : 1,
+                }}
+              >
+                <div className="relative w-full overflow-hidden rounded-2xl bg-[#0B1026]">
+                  <button
+                    type="button"
+                    onClick={() => onUpdateProfile({ preferred_hero_id: hero.id })}
+                    aria-pressed={active}
+                    aria-label={`Select ${hero.name}, ${hero.title}`}
+                    className="block w-full overflow-hidden rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5B942]"
+                  >
                     <img
                       src={hero.avatar_url}
                       alt={`${hero.name}, ${hero.title}`}
@@ -200,47 +251,75 @@ export function Launchpad({
                         profile.calm_mode ? '' : 'group-hover:scale-105'
                       }`}
                     />
-                    {hero.is_custom && (
-                      <span className="absolute left-2 top-2 rounded-full bg-[#050814]/85 px-2 py-0.5 text-[10px] font-black uppercase text-[#FDE047]">
-                        Custom
-                      </span>
-                    )}
-                    {active && (
-                      <span
-                        className="absolute right-2 top-2 rounded-full px-2.5 py-1 text-xs font-extrabold text-[#0B1026]"
-                        style={{ backgroundColor: hero.accent_color }}
-                      >
-                        ✓ Selected
-                      </span>
-                    )}
-                  </div>
-                  <div className="w-full">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="font-display line-clamp-1 text-lg font-bold text-[#F8FAFC]">
-                        {hero.name}
-                      </h3>
-                      <span className="text-lg" aria-hidden="true">
-                        {hero.badge_emoji}
-                      </span>
-                    </div>
-                    <p
-                      className="text-xs font-bold uppercase tracking-wide"
-                      style={{ color: hero.accent_color }}
+                  </button>
+                  {hero.is_custom && (
+                    <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-[#050814]/85 px-2 py-0.5 text-[10px] font-black uppercase text-[#FDE047]">
+                      Custom
+                    </span>
+                  )}
+                  {active && (
+                    <span
+                      className="pointer-events-none absolute right-2 top-2 rounded-full px-2.5 py-1 text-xs font-extrabold text-[#0B1026]"
+                      style={{ backgroundColor: hero.accent_color }}
                     >
-                      {hero.title}
-                    </p>
-                    <p className="mt-1.5 line-clamp-2 text-sm leading-snug text-[#C6D2F0]">
-                      {hero.tagline}
-                    </p>
+                      ✓ Selected
+                    </span>
+                  )}
+                  {!hero.is_custom && (
+                    <div className="absolute bottom-2 right-2 flex items-center gap-1">
+                      {hasOverride && (
+                        <button
+                          type="button"
+                          onClick={() => onResetHeroPortrait(hero.id)}
+                          aria-label={`Reset ${hero.name} poster`}
+                          title="Restore cinematic poster"
+                          className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/20 bg-[#050814]/82 text-[#F8FAFC] backdrop-blur-sm transition hover:border-[#F5B942] hover:text-[#F5B942]"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          portraitTargetIdRef.current = hero.id
+                          portraitInputRef.current?.click()
+                        }}
+                        aria-label={`Swap portrait for ${hero.name}`}
+                        title={`Use your own local image for ${hero.name}`}
+                        className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/20 bg-[#050814]/82 text-[#F8FAFC] backdrop-blur-sm transition hover:border-[#2DD4BF] hover:text-[#2DD4BF]"
+                      >
+                        <Camera className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onUpdateProfile({ preferred_hero_id: hero.id })}
+                  className="tap-target flex w-full flex-1 flex-col items-start text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5B942] rounded-xl"
+                >
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <h3 className="font-display text-lg font-bold leading-tight text-[#F8FAFC]">
+                      {hero.name}
+                    </h3>
+                    <span className="shrink-0 text-lg" aria-hidden="true">
+                      {hero.badge_emoji}
+                    </span>
                   </div>
+                  <p
+                    className="mt-0.5 text-xs font-bold uppercase tracking-wide"
+                    style={{ color: hero.accent_color }}
+                  >
+                    {hero.title}
+                  </p>
+                  <p className="mt-1.5 line-clamp-2 text-sm leading-snug text-[#C6D2F0]">
+                    {hero.tagline}
+                  </p>
                 </button>
                 {hero.is_custom && (
                   <button
                     type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      onDeleteCustomHero(hero.id)
-                    }}
+                    onClick={() => onDeleteCustomHero(hero.id)}
                     aria-label={`Delete custom hero ${hero.name}`}
                     title={`Remove ${hero.name}`}
                     className="absolute bottom-3 right-3 flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-[#0B1026]/90 text-[#C6D2F0] transition hover:border-[#FB7185] hover:text-[#FB7185]"

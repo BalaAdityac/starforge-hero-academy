@@ -12,11 +12,14 @@ import {
 import {
   defaultProfile,
   deleteCustomHero,
+  deleteHeroOverride,
   listOfflineMissions,
   loadCustomHeroes,
   loadExplorerProfile,
+  loadHeroOverrides,
   saveCustomHero,
   saveExplorerProfile,
+  saveHeroOverride,
 } from './lib/db'
 import {
   fetchExplorerProgress,
@@ -40,6 +43,7 @@ export function App() {
   const [profile, setProfile] = useState<ExplorerProfile>(() => defaultProfile())
   const [builtInHeroes, setBuiltInHeroes] = useState<HeroDefinition[]>(DEFAULT_HEROES)
   const [customHeroes, setCustomHeroes] = useState<HeroDefinition[]>([])
+  const [heroOverrides, setHeroOverrides] = useState<Record<string, string>>({})
   const [activeMission, setActiveMission] = useState<MissionRecord | null>(null)
   const [offlineMissions, setOfflineMissions] = useState<MissionRecord[]>([])
   const [progress, setProgress] = useState<ExplorerProgressResponse | null>(null)
@@ -49,22 +53,30 @@ export function App() {
     typeof navigator !== 'undefined' ? navigator.onLine : true
   )
 
-  const heroes = [...builtInHeroes, ...customHeroes]
+  const heroes = [
+    ...builtInHeroes.map((h) =>
+      heroOverrides[h.id] ? { ...h, avatar_url: heroOverrides[h.id] } : h
+    ),
+    ...customHeroes,
+  ]
 
-  // Hydrate anonymous explorer profile, hero roster, custom heroes, and offline vault
+  // Hydrate anonymous explorer profile, hero roster, custom heroes, overrides, and offline vault
   useEffect(() => {
     let mounted = true
     ;(async () => {
-      const [loadedProfile, loadedHeroes, loadedCustom, cached] = await Promise.all([
-        loadExplorerProfile(),
-        fetchHeroes(),
-        loadCustomHeroes(),
-        listOfflineMissions(),
-      ])
+      const [loadedProfile, loadedHeroes, loadedCustom, loadedOverrides, cached] =
+        await Promise.all([
+          loadExplorerProfile(),
+          fetchHeroes(),
+          loadCustomHeroes(),
+          loadHeroOverrides(),
+          listOfflineMissions(),
+        ])
       if (!mounted) return
       setProfile(loadedProfile)
       setBuiltInHeroes(loadedHeroes)
       setCustomHeroes(loadedCustom)
+      setHeroOverrides(loadedOverrides)
       setOfflineMissions(cached)
       const prog = await fetchExplorerProgress(
         loadedProfile.explorer_id,
@@ -116,6 +128,20 @@ export function App() {
     if (profile.preferred_hero_id === heroId) {
       updateProfile({ preferred_hero_id: 'iron-man' })
     }
+  }
+
+  const handleSwapHeroPortrait = (heroId: string, dataUrl: string) => {
+    setHeroOverrides((prev) => ({ ...prev, [heroId]: dataUrl }))
+    void saveHeroOverride(heroId, dataUrl)
+  }
+
+  const handleResetHeroPortrait = (heroId: string) => {
+    setHeroOverrides((prev) => {
+      const next = { ...prev }
+      delete next[heroId]
+      return next
+    })
+    void deleteHeroOverride(heroId)
   }
 
   const refreshVaultAndProgress = async () => {
@@ -347,6 +373,7 @@ export function App() {
           <Launchpad
             profile={profile}
             heroes={heroes}
+            heroOverrides={heroOverrides}
             launching={launching}
             errorMessage={errorMessage}
             onUpdateProfile={updateProfile}
@@ -354,6 +381,8 @@ export function App() {
             onLaunchPdfMission={(file, hint) => void handleLaunchPdfMission(file, hint)}
             onAddCustomHero={handleAddCustomHero}
             onDeleteCustomHero={handleDeleteCustomHero}
+            onSwapHeroPortrait={handleSwapHeroPortrait}
+            onResetHeroPortrait={handleResetHeroPortrait}
           />
         )}
         <Suspense

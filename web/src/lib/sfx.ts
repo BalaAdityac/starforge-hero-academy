@@ -141,3 +141,59 @@ export function sfxVictory(): void {
     playTone(n, n, idx === notes.length - 1 ? 0.55 : 0.18, 'triangle', 0.12, idx * 0.085)
   })
 }
+
+/** Short signature intro sting tailored to each mentor archetype (100% offline Web Audio). */
+export function sfxHeroSting(heroId: string): void {
+  switch (heroId) {
+    case 'iron-man':
+      // Metallic arc-reactor power-up hum + bright chime
+      playTone(220, 880, 0.28, 'sine', 0.08, 0)
+      playTone(440, 1320, 0.24, 'triangle', 0.06, 0.06)
+      playTone(1760, 1760, 0.12, 'sine', 0.04, 0.22)
+      break
+    case 'thor':
+      // Low thunder rumble + crisp electric snap
+      playNoiseBurst(0.32, 260, 85, 0.16)
+      playTone(110, 48, 0.3, 'sawtooth', 0.08, 0)
+      playTone(660, 220, 0.09, 'square', 0.03, 0.04)
+      break
+    case 'captain-america':
+      // Noble brassy triad ping
+      playTone(392, 392, 0.16, 'triangle', 0.09, 0)
+      playTone(493.88, 493.88, 0.16, 'triangle', 0.09, 0.09)
+      playTone(587.33, 587.33, 0.28, 'triangle', 0.11, 0.18)
+      break
+    case 'doctor-doom':
+      // Deep regal emerald minor resonance
+      playTone(146.83, 146.83, 0.38, 'sawtooth', 0.05, 0)
+      playTone(174.61, 174.61, 0.34, 'triangle', 0.07, 0.08)
+      playTone(220, 196, 0.32, 'sine', 0.08, 0.16)
+      break
+    case 'spider-man':
+      // Quick elastic web-zip
+      playNoiseBurst(0.11, 1800, 4200, 0.09)
+      playTone(420, 1180, 0.12, 'sine', 0.07, 0.02)
+      playTone(880, 560, 0.08, 'triangle', 0.05, 0.11)
+      break
+    case 'captain-marvel':
+      // Radiant cosmic shimmer chord
+      playTone(587.33, 880, 0.28, 'sine', 0.07, 0)
+      playTone(880, 1174.66, 0.28, 'triangle', 0.06, 0.06)
+      playTone(1318.5, 1318.5, 0.34, 'sine', 0.05, 0.14)
+      break
+    case 'black-panther':
+      // Stealthy vibranium pulse
+      playTone(196, 98, 0.24, 'sine', 0.11, 0)
+      playTone(392, 293.66, 0.18, 'triangle', 0.07, 0.08)
+      playTone(784, 784, 0.14, 'sine', 0.04, 0.16)
+      break
+    case 'hulk':
+      // Deep grounded bass thump
+      playTone(130, 38, 0.28, 'sine', 0.18, 0)
+      playNoiseBurst(0.14, 420, 110, 0.11)
+      break
+    default:
+      sfxImpact()
+      break
+  }
+}

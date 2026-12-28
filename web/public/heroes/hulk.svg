@@ -1,45 +1,39 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Hulk comic portrait">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Hulk cinematic poster">
   <defs>
-    <radialGradient id="hk-bg" cx="50%" cy="42%" r="72%">
-      <stop offset="0%" stop-color="#84cc16" stop-opacity="0.88"/>
-      <stop offset="52%" stop-color="#14532d"/>
-      <stop offset="100%" stop-color="#050814"/>
+    <radialGradient id="hk-aura" cx="50%" cy="44%" r="68%">
+      <stop offset="0%" stop-color="#4ade80" stop-opacity="0.65"/>
+      <stop offset="48%" stop-color="#052e16"/>
+      <stop offset="100%" stop-color="#020604"/>
     </radialGradient>
-    <linearGradient id="hk-skin" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#4ade80"/>
-      <stop offset="65%" stop-color="#16a34a"/>
-      <stop offset="100%" stop-color="#14532d"/>
+    <linearGradient id="hk-body" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#15803d"/>
+      <stop offset="46%" stop-color="#052e16"/>
+      <stop offset="100%" stop-color="#020d07"/>
     </linearGradient>
-    <pattern id="hk-dots" width="12" height="12" patternUnits="userSpaceOnUse">
-      <circle cx="4" cy="4" r="2.2" fill="#050814" fill-opacity="0.28"/>
-    </pattern>
+    <filter id="hk-glow"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
   </defs>
-  <rect width="400" height="400" fill="url(#hk-bg)"/>
-  <rect width="400" height="400" fill="url(#hk-dots)"/>
-  <!-- Gamma smash burst lines -->
-  <g stroke="#bef264" stroke-opacity="0.34" stroke-width="7" stroke-linecap="round">
-    <line x1="200" y1="195" x2="10" y2="20"/><line x1="200" y1="195" x2="115" y2="-10"/>
-    <line x1="200" y1="195" x2="285" y2="-10"/><line x1="200" y1="195" x2="395" y2="20"/>
-    <line x1="200" y1="195" x2="-10" y2="195"/><line x1="200" y1="195" x2="410" y2="195"/>
+  <rect width="400" height="400" fill="url(#hk-aura)"/>
+  <!-- Gamma Radiation Shockwave Rings -->
+  <g fill="none" stroke="#84cc16" stroke-opacity="0.25">
+    <circle cx="200" cy="196" r="118" stroke-width="3"/>
+    <circle cx="200" cy="196" r="154" stroke-width="1.5" stroke-dasharray="16 8"/>
   </g>
-  <!-- Massive heroic green shoulders -->
-  <path d="M-8 410 L26 276 Q116 230 200 236 Q284 230 374 276 L408 410 Z" fill="url(#hk-skin)" stroke="#050814" stroke-width="9"/>
-  <path d="M98 300 Q150 280 184 316 M302 300 Q250 280 216 316" fill="none" stroke="#050814" stroke-width="6" stroke-linecap="round"/>
-  <!-- Square powerhouse jaw & head -->
-  <path d="M126 112 Q200 72 274 112 L282 224 L250 268 L150 268 L118 224 Z" fill="url(#hk-skin)" stroke="#050814" stroke-width="8" stroke-linejoin="round"/>
-  <!-- Thick dark comic hair -->
-  <path d="M116 142 L124 88 L154 68 L178 86 L204 60 L228 84 L258 66 L278 96 L284 142 L262 114 L234 128 L200 106 L168 128 L138 112 Z" fill="#0f172a" stroke="#050814" stroke-width="6" stroke-linejoin="round"/>
-  <!-- Determined comic brow -->
-  <path d="M148 156 L192 170 M252 156 L208 170" stroke="#050814" stroke-width="9" stroke-linecap="round"/>
-  <!-- Intense bright green eyes -->
-  <polygon points="154,174 190,178 186,190 158,186" fill="#ecfccb" stroke="#050814" stroke-width="4"/>
-  <polygon points="246,174 210,178 214,190 242,186" fill="#ecfccb" stroke="#050814" stroke-width="4"/>
-  <circle cx="173" cy="182" r="4" fill="#15803d"/><circle cx="227" cy="182" r="4" fill="#15803d"/>
-  <!-- Grinning heroic grit teeth -->
-  <path d="M158 216 L242 216 L236 244 L164 244 Z" fill="#f8fafc" stroke="#050814" stroke-width="6" stroke-linejoin="round"/>
-  <line x1="158" y1="230" x2="242" y2="230" stroke="#050814" stroke-width="3"/>
-  <line x1="178" y1="216" x2="178" y2="244" stroke="#050814" stroke-width="2.5"/>
-  <line x1="200" y1="216" x2="200" y2="244" stroke="#050814" stroke-width="2.5"/>
-  <line x1="222" y1="216" x2="222" y2="244" stroke="#050814" stroke-width="2.5"/>
-  <rect x="8" y="8" width="384" height="384" fill="none" stroke="#050814" stroke-width="14"/>
+  <!-- Colossal Powerhouse Silhouette -->
+  <path d="M-12 410 C12 292 66 244 134 234 C156 232 244 232 266 234 C334 244 388 292 412 410 Z" fill="url(#hk-body)"/>
+  <!-- Dramatic Rim Light along Traps -->
+  <path d="M22 332 C58 272 104 244 150 238" fill="none" stroke="#4ade80" stroke-width="4" stroke-opacity="0.65"/>
+  <path d="M378 332 C342 272 296 244 250 238" fill="none" stroke="#84cc16" stroke-width="3" stroke-opacity="0.5"/>
+  <!-- Gamma Fist Silhouette Crest -->
+  <g transform="translate(200,252)" filter="url(#hk-glow)">
+    <polygon points="0,-168 20,-124 72,-142 42,-92 98,-76 50,-38 82,22 24,18 0,68 -24,18 -82,22 -50,-38 -98,-76 -42,-92 -72,-142 -20,-124" fill="#22c55e" opacity="0.28"/>
+  </g>
+  <!-- Sculpted Fierce Powerhouse Head Silhouette -->
+  <path d="M138 112 C152 68 248 68 262 112 C270 154 264 212 238 246 C222 260 210 264 200 264 C190 264 178 260 162 246 C136 212 130 154 138 112 Z" fill="#071f11"/>
+  <!-- Glowing Gamma Energy Eyes -->
+  <g filter="url(#hk-glow)">
+    <polygon points="154,158 192,170 186,180 156,170" fill="#d9f99d"/>
+    <polygon points="246,158 208,170 214,180 244,170" fill="#d9f99d"/>
+  </g>
+  <!-- Brow Rim Shadow -->
+  <path d="M148 148 L194 164 M252 148 L206 164" stroke="#4ade80" stroke-width="2.5" stroke-opacity="0.6" stroke-linecap="round"/>
 </svg>

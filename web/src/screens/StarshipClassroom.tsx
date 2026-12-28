@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Player, type PlayerRef } from '@remotion/player'
 import gsap from 'gsap'
 import {
   ArrowLeft,
   BookText,
+  Box,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -35,12 +36,15 @@ import {
   isSfxEnabled,
   setSfxEnabled,
   sfxCorrect,
+  sfxHeroSting,
   sfxImpact,
   sfxVictory,
   sfxWhoosh,
   sfxWrong,
   sfxZap,
 } from '../lib/sfx'
+
+const Deck3DStage = lazy(() => import('../components/Deck3DStage'))
 
 interface StarshipClassroomProps {
   mission: MissionRecord
@@ -76,7 +80,7 @@ export function StarshipClassroom({
   const [isPlaying, setIsPlaying] = useState(false)
   const [checkpointOpen, setCheckpointOpen] = useState(false)
   const [askOpen, setAskOpen] = useState(false)
-  const [shortMode, setShortMode] = useState(false)
+  const [viewMode, setViewMode] = useState<'wide' | 'short' | 'deck3d'>('wide')
   const [notesOpen, setNotesOpen] = useState(false)
   const [sfxOn, setSfxOn] = useState(() => isSfxEnabled())
   const [voiceSource, setVoiceSource] = useState<'neural' | 'browser' | null>(null)
@@ -90,6 +94,9 @@ export function StarshipClassroom({
   const [imageFailed, setImageFailed] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [completion, setCompletion] = useState<SubmitMissionResponse | null>(null)
+
+  const shortMode = viewMode === 'short'
+  const deck3dMode = viewMode === 'deck3d'
 
   const playerRef = useRef<PlayerRef>(null)
   const stageRef = useRef<HTMLElement>(null)
@@ -118,7 +125,7 @@ export function StarshipClassroom({
 
   // GSAP transform/opacity-only comic entrance (skipped in Calm Mode for reduced motion)
   useEffect(() => {
-    if (calmMode || !stageRef.current) return
+    if (calmMode || deck3dMode || !stageRef.current) return
     const ctx = gsap.context(() => {
       gsap.fromTo(
         stageRef.current,
@@ -127,7 +134,7 @@ export function StarshipClassroom({
       )
     })
     return () => ctx.revert()
-  }, [sceneIndex, shortMode, calmMode])
+  }, [sceneIndex, viewMode, calmMode, deck3dMode])
 
   useEffect(() => {
     if (!checkpointOpen || calmMode || !quizCardRef.current) return
@@ -200,16 +207,19 @@ export function StarshipClassroom({
   }, [])
 
   const togglePlayback = () => {
-    const player = playerRef.current
-    if (!player) return
     if (checkpointOpen) return
     if (isPlaying) {
-      player.pause()
+      playerRef.current?.pause()
       stopSpeaking()
       setVoiceSource(null)
+      setIsPlaying(false)
     } else {
-      sfxImpact()
-      player.play()
+      sfxHeroSting(voiceId)
+      if (deck3dMode) {
+        setIsPlaying(true)
+      } else if (playerRef.current) {
+        playerRef.current.play()
+      }
     }
   }
 
@@ -446,20 +456,56 @@ export function StarshipClassroom({
               📄 {mission.source_pdf_name}
             </span>
           )}
-          <button
-            type="button"
-            onClick={() => setShortMode((prev) => !prev)}
-            aria-pressed={shortMode}
-            title="Switch between 16:9 Stage and 9:16 Vertical Short edit"
-            className={`tap-target inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-bold transition ${
-              shortMode
-                ? 'border-[#FB7185] bg-[#FB7185]/20 text-[#FB7185]'
-                : 'border-white/15 bg-[#131B3A] text-[#C6D2F0] hover:text-white'
-            }`}
+          <div
+            role="group"
+            aria-label="Lesson presentation mode"
+            className="inline-flex items-center rounded-xl border border-white/15 bg-[#131B3A] p-0.5"
           >
-            {shortMode ? <Smartphone className="h-4 w-4" /> : <Monitor className="h-4 w-4" />}
-            {shortMode ? '9:16 Short' : '16:9 Edit'}
-          </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('wide')}
+              aria-pressed={viewMode === 'wide'}
+              className={`tap-target inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+                viewMode === 'wide'
+                  ? 'bg-[#F5B942] text-[#0B1026]'
+                  : 'text-[#C6D2F0] hover:text-white'
+              }`}
+            >
+              <Monitor className="h-3.5 w-3.5" />
+              16:9
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('short')}
+              aria-pressed={viewMode === 'short'}
+              className={`tap-target inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+                viewMode === 'short'
+                  ? 'bg-[#FB7185] text-[#0B1026]'
+                  : 'text-[#C6D2F0] hover:text-white'
+              }`}
+            >
+              <Smartphone className="h-3.5 w-3.5" />
+              Short
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setViewMode('deck3d')
+                setIsPlaying(false)
+                stopSpeaking()
+                sfxWhoosh()
+              }}
+              aria-pressed={viewMode === 'deck3d'}
+              className={`tap-target inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+                viewMode === 'deck3d'
+                  ? 'bg-[#2DD4BF] text-[#0B1026]'
+                  : 'text-[#C6D2F0] hover:text-white'
+              }`}
+            >
+              <Box className="h-3.5 w-3.5" />
+              3D Deck
+            </button>
+          </div>
           <button
             type="button"
             onClick={() => setNotesOpen(true)}
@@ -532,19 +578,46 @@ export function StarshipClassroom({
             shortMode ? 'aspect-[9/16] max-h-[680px] w-full max-w-[390px]' : 'aspect-video w-full'
           }`}
         >
-          <Player
-            key={`${mission.mission_id}-${sceneIndex}-${shortMode ? 'short' : 'wide'}`}
-            ref={playerRef}
-            component={SpaceScene}
-            inputProps={inputProps}
-            durationInFrames={durationInFrames}
-            fps={FPS}
-            compositionWidth={shortMode ? 720 : 1280}
-            compositionHeight={shortMode ? 1280 : 720}
-            style={{ width: '100%', height: '100%' }}
-            controls={false}
-            acknowledgeRemotionLicense
-          />
+          {deck3dMode ? (
+            <Suspense
+              fallback={
+                <div className="flex aspect-video w-full items-center justify-center rounded-2xl bg-[#070B1E] text-sm font-bold text-[#2DD4BF]">
+                  Charging 3D holographic deck…
+                </div>
+              }
+            >
+              <Deck3DStage
+                scenes={scenes}
+                activeIndex={sceneIndex}
+                onSelectScene={(idx) => jumpToScene(idx)}
+                onOpenQuiz={() => {
+                  setIsPlaying(false)
+                  stopSpeaking()
+                  sfxImpact()
+                  setCheckpointOpen(true)
+                }}
+                missionTitle={mission.payload.mission_title}
+                nasaImageUrl={mission.nasa_image_url}
+                hero={hero}
+                calmMode={calmMode}
+                hasUnsolvedQuiz={hasQuiz && !quizSolved}
+              />
+            </Suspense>
+          ) : (
+            <Player
+              key={`${mission.mission_id}-${sceneIndex}-${shortMode ? 'short' : 'wide'}`}
+              ref={playerRef}
+              component={SpaceScene}
+              inputProps={inputProps}
+              durationInFrames={durationInFrames}
+              fps={FPS}
+              compositionWidth={shortMode ? 720 : 1280}
+              compositionHeight={shortMode ? 1280 : 720}
+              style={{ width: '100%', height: '100%' }}
+              controls={false}
+              acknowledgeRemotionLicense
+            />
+          )}
 
           {/* Auto-pausing Checkpoint Overlay */}
           {checkpointOpen && hasQuiz && (
@@ -643,7 +716,7 @@ export function StarshipClassroom({
               className="tap-target inline-flex items-center gap-2 rounded-xl bg-[#F5B942] px-4 py-2 text-sm font-extrabold text-[#0B1026] transition hover:brightness-110"
             >
               {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-              {isPlaying ? 'Pause' : 'Play Scene'}
+              {isPlaying ? 'Pause' : deck3dMode ? 'Narrate Slide' : 'Play Scene'}
             </button>
             <button
               type="button"

@@ -1,43 +1,38 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Captain Marvel comic portrait">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Captain Marvel cinematic poster">
   <defs>
-    <radialGradient id="cm-bg" cx="50%" cy="38%" r="72%">
-      <stop offset="0%" stop-color="#fde047" stop-opacity="0.95"/>
-      <stop offset="46%" stop-color="#0d9488"/>
-      <stop offset="100%" stop-color="#0b1026"/>
+    <radialGradient id="cm-nova" cx="50%" cy="46%" r="64%">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="30%" stop-color="#f59e0b" stop-opacity="0.82"/>
+      <stop offset="68%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#020617"/>
     </radialGradient>
-    <pattern id="cm-dots" width="12" height="12" patternUnits="userSpaceOnUse">
-      <circle cx="4" cy="4" r="2.1" fill="#050814" fill-opacity="0.24"/>
-    </pattern>
-    <filter id="cm-glow">
-      <feGaussianBlur stdDeviation="5" result="b"/>
-      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
+    <linearGradient id="cm-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef9c3"/>
+      <stop offset="50%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#92400e"/>
+    </linearGradient>
+    <filter id="cm-bloom"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
   </defs>
-  <rect width="400" height="400" fill="url(#cm-bg)"/>
-  <rect width="400" height="400" fill="url(#cm-dots)"/>
-  <!-- Binary photon starburst -->
-  <g stroke="#fef08a" stroke-opacity="0.4" stroke-width="6" stroke-linecap="round">
-    <line x1="200" y1="168" x2="10" y2="10"/><line x1="200" y1="168" x2="140" y2="-10"/>
-    <line x1="200" y1="168" x2="260" y2="-10"/><line x1="200" y1="168" x2="395" y2="10"/>
-    <line x1="200" y1="168" x2="-10" y2="168"/><line x1="200" y1="168" x2="410" y2="168"/>
+  <rect width="400" height="400" fill="url(#cm-nova)"/>
+  <!-- Radiant Cosmic Energy Rays -->
+  <g stroke="#fef08a" stroke-opacity="0.28" stroke-linecap="round">
+    <line x1="200" y1="196" x2="12" y2="18" stroke-width="3"/>
+    <line x1="200" y1="196" x2="388" y2="18" stroke-width="3"/>
+    <line x1="200" y1="196" x2="0" y2="196" stroke-width="4"/>
+    <line x1="200" y1="196" x2="400" y2="196" stroke-width="4"/>
+    <line x1="200" y1="196" x2="24" y2="378" stroke-width="2.5"/>
+    <line x1="200" y1="196" x2="376" y2="378" stroke-width="2.5"/>
   </g>
-  <!-- Flowing golden cosmic hair -->
-  <path d="M114 234 Q102 88 200 58 Q298 88 286 234 L254 252 L146 252 Z" fill="#f59e0b" stroke="#050814" stroke-width="7"/>
-  <!-- Red & Navy Cosmic Suit -->
-  <path d="M24 410 L62 288 Q200 250 338 288 L376 410 Z" fill="#1e3a8a" stroke="#050814" stroke-width="8"/>
-  <path d="M88 282 L154 264 L168 410 L76 410 Z M312 282 L246 264 L232 410 L324 410 Z" fill="#dc2626" stroke="#050814" stroke-width="6"/>
-  <!-- Gold shoulder armor trim & chest Hala Star -->
-  <polygon points="200,292 212,324 246,324 218,342 228,376 200,356 172,376 182,342 154,324 188,324" fill="#fde047" stroke="#050814" stroke-width="5" filter="url(#cm-glow)"/>
-  <path d="M132 272 L200 296 L268 272" fill="none" stroke="#fde047" stroke-width="10" stroke-linecap="round"/>
-  <!-- Adult Face -->
-  <path d="M150 120 Q200 98 250 120 L248 204 Q200 256 152 204 Z" fill="#f3c6a5" stroke="#050814" stroke-width="6"/>
-  <!-- Hair bangs sweep -->
-  <path d="M140 132 Q168 82 228 96 Q256 106 262 142 Q232 108 184 114 Z" fill="#fbbf24" stroke="#050814" stroke-width="6" stroke-linejoin="round"/>
-  <!-- Binary glowing eyes -->
-  <g filter="url(#cm-glow)">
-    <polygon points="164,158 192,163 188,174 166,170" fill="#fef9c3" stroke="#050814" stroke-width="3.5"/>
-    <polygon points="236,158 208,163 212,174 234,170" fill="#fef9c3" stroke="#050814" stroke-width="3.5"/>
+  <!-- Heroic Cosmic Pilot Chest Silhouette -->
+  <path d="M18 410 C38 320 82 276 146 254 L254 254 C318 276 362 320 382 410 Z" fill="#0f172a"/>
+  <path d="M84 282 L152 258 L166 410 L62 410 Z M316 282 L248 258 L234 410 L338 410 Z" fill="#7f1d1d" opacity="0.88"/>
+  <!-- Iconic 8-Pointed Binary Star Crest -->
+  <g transform="translate(200,192)" filter="url(#cm-bloom)">
+    <polygon points="0,-108 16,-32 82,-64 36,-12 108,0 36,12 82,64 16,32 0,108 -16,32 -82,64 -36,12 -108,0 -36,-12 -82,-64 -16,-32" fill="url(#cm-gold)"/>
+    <circle r="34" fill="#fef9c3"/>
+    <circle r="18" fill="#ffffff"/>
   </g>
-  <path d="M180 206 Q200 218 220 206" fill="none" stroke="#050814" stroke-width="4.5" stroke-linecap="round"/>
-  <rect x="8" y="8" width="384" height="384" fill="none" stroke="#050814" stroke-width="14"/>
+  <!-- Cosmic Star Ring Accent -->
+  <circle cx="200" cy="192" r="136" fill="none" stroke="#2dd4bf" stroke-opacity="0.4" stroke-width="2"/>
+  <path d="M100 296 L200 326 L300 296" fill="none" stroke="#fde047" stroke-width="6" stroke-linecap="round"/>
 </svg>

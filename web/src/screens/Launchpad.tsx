@@ -109,7 +109,8 @@ export function Launchpad({
             </h1>
             <p className="mt-3 text-base leading-relaxed text-[#C6D2F0] sm:text-lg">
               Choose your mentor and any topic you're curious about. Learn with real space
-              photography, narrated video scenes, and quick star checkpoints—no account needed.
+              photography, illustrated PPT slides with full explanations, hero voice narration, and
+              quick star checkpoints—no account needed.
             </p>
             <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#2DD4BF]/12 px-3.5 py-1.5 text-xs font-bold text-[#2DD4BF]">
               <ShieldCheck className="h-4 w-4 shrink-0" />
